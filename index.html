@@ -1,31 +1,653 @@
+<!-- DigitalNetCare@copyright -->
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Prakiraan Cuaca Destinasi DIY</title> 
-    
-    <link rel="icon" type="image/png" href="favicon.png">
-    
-    <style>
-        /* Menghilangkan pinggiran agar web app tampil penuh */
-        body, html {
-            margin: 0;
-            padding: 0;
-            height: 100%;
-            overflow: hidden; 
-        }
-        iframe {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            border: none;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sistem Prakiraan Cuaca Destinasi DIY</title>
+  <link rel="icon" type="image/png" href="./favicon.png">
+  <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-    <iframe src="https://script.google.com/macros/s/AKfycbwPLM2p-oi17xry8fvaobkIl5GvUCE94Sqy1UOl6s6e7oLf_ZMUQ90S_a9wLCygymLI/exec" allowfullscreen></iframe>
+
+  <!-- ===== BLOK: DNC_SVG_SPRITE ===== -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none;" aria-hidden="true">
+    <symbol id="icon-eye" viewBox="0 0 24 24"><path d="M12 5C6.5 5 2 9.2 1 12c1 2.8 5.5 7 11 7s10-4.2 11-7c-1-2.8-5.5-7-11-7zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-7a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></symbol>
+    <symbol id="icon-eye-off" viewBox="0 0 24 24"><path d="M2.3 3.7a1 1 0 0 1 1.4-1.4l18 18a1 1 0 0 1-1.4 1.4l-2.7-2.7A11.8 11.8 0 0 1 12 20c-5.5 0-10-4.2-11-7a13.2 13.2 0 0 1 4.1-5.1L2.3 3.7zm6.1 6.1a2.5 2.5 0 0 0 3.4 3.4l-3.4-3.4zm3.6-4.8c5.5 0 10 4.2 11 7a13.4 13.4 0 0 1-3 4.3l-1.5-1.5a9.7 9.7 0 0 0 2.3-2.8c-.9-2-4.6-5-8.8-5a9.4 9.4 0 0 0-2.5.3L7.9 5.7A11.8 11.8 0 0 1 12 5z"/></symbol>
+    <symbol id="icon-cloud-sun-rain" viewBox="0 0 24 24"><path d="M7.5 3a.9.9 0 0 1 .9.9v1.2a.9.9 0 1 1-1.8 0V3.9A.9.9 0 0 1 7.5 3zm-4.6 4.6a.9.9 0 0 1 0 1.3H1.7a.9.9 0 1 1 0-1.8h1.2c.2 0 .5.1.7.5zm1.3-3.1a.9.9 0 0 1 1.3 0l.8.8a.9.9 0 1 1-1.3 1.3l-.8-.8a.9.9 0 0 1 0-1.3zm7.3 0a.9.9 0 0 1 0 1.3l-.8.8a.9.9 0 0 1-1.3-1.3l.8-.8a.9.9 0 0 1 1.3 0zM7.5 6.3a3.2 3.2 0 0 1 3 2.1A4.7 4.7 0 0 1 13.8 7a4.8 4.8 0 0 1 4.6 3.5A3.6 3.6 0 0 1 21 14a3.5 3.5 0 0 1-3.5 3.5H7.2a3.7 3.7 0 0 1-.8-7.3A3.2 3.2 0 0 1 7.5 6.3zm1.3 12.9a1 1 0 0 1 1.3.4l.7 1.4a1 1 0 1 1-1.8.9l-.7-1.4a1 1 0 0 1 .5-1.3zm4.5 0a1 1 0 0 1 1.3.4l.7 1.4a1 1 0 1 1-1.8.9l-.7-1.4a1 1 0 0 1 .5-1.3zm4.5 0a1 1 0 0 1 1.3.4l.7 1.4a1 1 0 1 1-1.8.9l-.7-1.4a1 1 0 0 1 .5-1.3z"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1zm0 16a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1zM4.2 5.6a1 1 0 0 1 1.4-1.4L7 5.6A1 1 0 0 1 5.6 7L4.2 5.6zm12.8 12.8a1 1 0 0 1 1.4-1.4l1.4 1.4a1 1 0 0 1-1.4 1.4L17 18.4zM2 12a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2H3a1 1 0 0 1-1-1zm16 0a1 1 0 0 1 1-1h2a1 1 0 1 1 0 2h-2a1 1 0 0 1-1-1zM4.2 18.4 5.6 17A1 1 0 0 1 7 18.4l-1.4 1.4a1 1 0 0 1-1.4-1.4zM17 5.6l1.4-1.4a1 1 0 0 1 1.4 1.4L18.4 7A1 1 0 0 1 17 5.6z"/></symbol>
+    <symbol id="icon-cloud-sun" viewBox="0 0 24 24"><path d="M7.5 3a.9.9 0 0 1 .9.9v1.3a.9.9 0 1 1-1.8 0V3.9A.9.9 0 0 1 7.5 3zM3 7.5a.9.9 0 0 1 .9-.9h1.3a.9.9 0 1 1 0 1.8H3.9A.9.9 0 0 1 3 7.5zm1.3-3.2a.9.9 0 0 1 1.3 0l.9.9a.9.9 0 1 1-1.3 1.3l-.9-.9a.9.9 0 0 1 0-1.3zm7.4 0a.9.9 0 0 1 0 1.3l-.9.9a.9.9 0 1 1-1.3-1.3l.9-.9a.9.9 0 0 1 1.3 0zM7.5 6.4a3.3 3.3 0 0 1 3 2A5 5 0 0 1 14 7a5 5 0 0 1 4.8 3.7A3.8 3.8 0 0 1 22 14.5 3.7 3.7 0 0 1 18.3 18H7a3.8 3.8 0 0 1-.8-7.5 3.3 3.3 0 0 1 1.3-4.1z"/></symbol>
+    <symbol id="icon-cloud" viewBox="0 0 24 24"><path d="M6.5 19h11.3a4.2 4.2 0 0 0 .6-8.4A5.8 5.8 0 0 0 7.2 8.7 4.8 4.8 0 0 0 6.5 19z"/></symbol>
+    <symbol id="icon-cloud-rain" viewBox="0 0 24 24"><path d="M6.5 16h11.3a3.7 3.7 0 0 0 .5-7.4A5.3 5.3 0 0 0 8 7a4.3 4.3 0 0 0-1.5 9zm2 2a1 1 0 0 1 .9 1.4l-.8 1.8a1 1 0 1 1-1.8-.8l.8-1.8A1 1 0 0 1 8.5 18zm4 0a1 1 0 0 1 .9 1.4l-.8 1.8a1 1 0 1 1-1.8-.8l.8-1.8a1 1 0 0 1 .9-.6zm4 0a1 1 0 0 1 .9 1.4l-.8 1.8a1 1 0 1 1-1.8-.8l.8-1.8a1 1 0 0 1 .9-.6z"/></symbol>
+    <symbol id="icon-cloud-heavy" viewBox="0 0 24 24"><path d="M6.5 15.5h11.3a3.7 3.7 0 0 0 .5-7.4A5.3 5.3 0 0 0 8 6.5a4.3 4.3 0 0 0-1.5 9zm1.2 2a1 1 0 0 1 .9 1.4l-1 2.2a1 1 0 1 1-1.8-.8l1-2.2a1 1 0 0 1 .9-.6zm3.6 0a1 1 0 0 1 .9 1.4l-1 2.2a1 1 0 1 1-1.8-.8l1-2.2a1 1 0 0 1 .9-.6zm3.6 0a1 1 0 0 1 .9 1.4l-1 2.2a1 1 0 1 1-1.8-.8l1-2.2a1 1 0 0 1 .9-.6zm3.6 0a1 1 0 0 1 .9 1.4l-1 2.2a1 1 0 1 1-1.8-.8l1-2.2a1 1 0 0 1 .9-.6z"/></symbol>
+    <symbol id="icon-cloud-bolt" viewBox="0 0 24 24"><path d="M6.5 16h3.2l1.6-3.4a1 1 0 0 1 .9-.6h3.1l-1.1 2.3h2.1L12.5 22l.8-4.5h-2.1L12.3 15H6.5a4.3 4.3 0 0 1 1.5-8.4 5.3 5.3 0 0 1 10.3 1.5A3.7 3.7 0 0 1 17.8 16h-1.1l1.7-3.2a1 1 0 0 0-.9-1.5h-4.7l-.5 1H6.5z"/><path d="M13 11.5 9.5 17h3l-1.2 5 4.9-6.5h-3.1l1.5-4h-1.6z"/></symbol>
+    <symbol id="icon-smog" viewBox="0 0 24 24"><path d="M6.5 14h11.3a3.5 3.5 0 0 0 .5-7A5 5 0 0 0 8.2 5.6 4.1 4.1 0 0 0 6.5 14zM3 16.5a1 1 0 0 1 1-1h13a1 1 0 1 1 0 2H4a1 1 0 0 1-1-1zm3 3.5a1 1 0 0 1 1-1h13a1 1 0 1 1 0 2H7a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="icon-minus" viewBox="0 0 24 24"><path d="M5 11h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M21 14.5A8.5 8.5 0 0 1 9.5 3a.8.8 0 0 0-1-.9A9.5 9.5 0 1 0 21.9 15.5a.8.8 0 0 0-.9-1z"/></symbol>
+    <symbol id="icon-refresh" viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.75 10h-2.1A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></symbol>
+    <symbol id="icon-clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.1.8-1.3-4.5-2.7V7z"/></symbol>
+    <symbol id="icon-pin" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></symbol>
+    <symbol id="icon-water" viewBox="0 0 24 24"><path d="M2 10.5c1.5 0 2.5-1.5 4-1.5s2.5 1.5 4 1.5 2.5-1.5 4-1.5 2.5 1.5 4 1.5 2.5-1.5 4-1.5v2c-1.5 0-2.5 1.5-4 1.5s-2.5-1.5-4-1.5-2.5 1.5-4 1.5-2.5-1.5-4-1.5-2.5 1.5-4 1.5v-2zm0 5c1.5 0 2.5-1.5 4-1.5s2.5 1.5 4 1.5 2.5-1.5 4-1.5 2.5 1.5 4 1.5 2.5-1.5 4-1.5v2c-1.5 0-2.5 1.5-4 1.5s-2.5-1.5-4-1.5-2.5 1.5-4 1.5-2.5-1.5-4-1.5-2.5 1.5-4 1.5v-2z"/></symbol>
+    <symbol id="icon-warn" viewBox="0 0 24 24"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></symbol>
+    <symbol id="icon-satellite" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 1 9 9h-2a7 7 0 0 0-7-7V3zm0 4a5 5 0 0 1 5 5h-2a3 3 0 0 0-3-3V7zm-7.5 3.5a7.5 7.5 0 0 0 10.6 10.6l-4.2-4.2 1.8-1.8a1.5 1.5 0 1 0-2.1-2.1l-1.8 1.8-4.3-4.3z"/></symbol>
+    <symbol id="icon-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="icon-video" viewBox="0 0 24 24"><path d="M17 10.5V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3.5l4 4v-11l-4 4z"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6z"/></symbol>
+    <symbol id="icon-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6.1c0 5 3.4 9.7 8 10.9 4.6-1.2 8-5.9 8-10.9V5l-8-3zm0 10.9h6c-.5 3.6-2.9 6.8-6 7.9V12.9H6V6.3l6-2.2v8.8z"/></symbol>
+    <symbol id="icon-dashboard" viewBox="0 0 24 24"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></symbol>
+    <symbol id="icon-map" viewBox="0 0 24 24"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9A.5.5 0 0 0 3 5.38V20.5a.5.5 0 0 0 .5.5l.16-.03L9 18.9l6 2.1 5.64-1.9a.5.5 0 0 0 .36-.48V3.5a.5.5 0 0 0-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></symbol>
+    <symbol id="icon-edit" viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></symbol>
+    <symbol id="icon-sliders" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z"/></symbol>
+    <symbol id="icon-logout" viewBox="0 0 24 24"><path d="M17 7l-1.4 1.4 2.6 2.6H9v2h9.2l-2.6 2.6L17 17l5-5-5-5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4V5z"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol>
+    <symbol id="icon-trash" viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.5 6.5 0 1 0 14 15.5l.27.28v.79l5 5 1.5-1.5-5-5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm-8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zm0 2c-2.3 0-7 1.2-7 3.5V19h14v-2.5C15 14.2 10.3 13 8 13zm8 0c-.3 0-.6 0-1 .1 1.2.8 2 2 2 3.4V19h6v-2.5c0-2.3-4.7-3.5-7-3.5z"/></symbol>
+    <symbol id="icon-more" viewBox="0 0 24 24"><path d="M6 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm6 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></symbol>
+    <symbol id="icon-calendar" viewBox="0 0 24 24"><path d="M19 4h-1V2h-2v2H8V2H6v2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 16H5V9h14v11z"/></symbol>
+    <symbol id="icon-folder" viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></symbol>
+    <symbol id="icon-lock" viewBox="0 0 24 24"><path d="M18 8h-1V6a5 5 0 0 0-10 0v2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10a2 2 0 0 0-2-2zM9 6a3 3 0 0 1 6 0v2H9V6zm3 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></symbol>
+    <symbol id="icon-music" viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></symbol>
+    <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z"/></symbol>
+  </svg>
+  <!-- ===== AKHIR BLOK: DNC_SVG_SPRITE ===== -->
+
+  <!-- ===== BLOK: DNC_HALAMAN_LOGIN ===== -->
+  <section id="dnc-halaman-login" class="dnc-login-page dnc-disembunyikan" aria-label="Halaman Masuk Pengelola">
+    <div class="dnc-login-card">
+      <div class="dnc-login-header">
+        <div class="dnc-login-logo">
+          <svg class="dnc-svg"><use href="#icon-shield"></use></svg>
+        </div>
+        <h2 class="dnc-login-title">Akses Pengelola Cuaca DIY</h2>
+        <p class="dnc-login-sub">Masuk sebagai Administrator atau Operator Dinas Pariwisata DIY</p>
+      </div>
+
+      <div id="dnc-preview-login-slot"></div>
+
+      <div class="dnc-login-role-tabs" role="tablist">
+        <button type="button" id="dnc-tab-role-admin" class="dnc-role-tab aktif" data-role="admin">Administrator</button>
+        <button type="button" id="dnc-tab-role-operator" class="dnc-role-tab" data-role="operator">Operator</button>
+      </div>
+
+      <form id="dnc-form-login" novalidate>
+        <div class="dnc-form-group">
+          <label for="dnc-login-email" id="dnc-label-login-id" class="dnc-label">Email Administrator</label>
+          <input type="email" id="dnc-login-email" class="dnc-input" autocomplete="username" placeholder="admin@pariwisata.jogjaprov.go.id" required>
+        </div>
+
+        <div class="dnc-form-group">
+          <label for="dnc-login-password" class="dnc-label">Kata Sandi</label>
+          <div class="dnc-pass-wrap">
+            <input type="password" id="dnc-login-password" class="dnc-input" autocomplete="current-password" placeholder="Masukkan kata sandi" required>
+            <button type="button" id="dnc-btn-toggle-pass" class="dnc-pass-toggle" aria-label="Tampilkan atau sembunyikan kata sandi">
+              <svg class="dnc-svg"><use href="#icon-eye"></use></svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="dnc-btn-submit-login" class="dnc-btn dnc-btn-primary dnc-btn-full">
+          <svg class="dnc-svg"><use href="#icon-lock"></use></svg> Masuk ke Panel Pengelola
+        </button>
+      </form>
+
+      <div class="dnc-login-foot-actions">
+        <button type="button" id="dnc-btn-kembali-publik" class="dnc-btn dnc-btn-ghost dnc-btn-sm">
+          Kembali ke Beranda Prakiraan Publik
+        </button>
+      </div>
+    </div>
+
+    <footer class="dnc-footer" style="margin-top:18px;">DigitalNetCare@copyright</footer>
+  </section>
+  <!-- ===== AKHIR BLOK: DNC_HALAMAN_LOGIN ===== -->
+
+  <!-- ===== BLOK: DNC_SHELL_UTAMA ===== -->
+  <div id="dnc-shell-utama" class="dnc-app-shell">
+
+    <!-- Navbar Utama (Identitas & Layout Eksisting) -->
+    <nav class="dnc-navbar">
+      <div class="dnc-navbar-inner">
+        <div class="dnc-brand">
+          <div class="dnc-brand-icon dnc-neon-text">
+            <svg class="dnc-svg"><use href="#icon-cloud-sun-rain"></use></svg>
+          </div>
+          <div class="dnc-brand-text">
+            <h1 id="dnc-main-title" class="dnc-brand-title dnc-neon-text">Prakiraan Cuaca Di Kawasan Destinasi DIY</h1>
+            <h2 id="dnc-sub-title" class="dnc-brand-sub">Memuat periode...</h2>
+          </div>
+        </div>
+
+        <div class="dnc-nav-actions">
+          <button type="button" id="dnc-btn-theme" class="dnc-icon-btn" title="Ganti Mode Terang / Gelap" aria-label="Ganti Tema">
+            <svg class="dnc-svg" id="dnc-theme-icon"><use href="#icon-moon"></use></svg>
+          </button>
+          <button type="button" id="dnc-btn-refresh" class="dnc-icon-btn dnc-icon-btn-primary dnc-neon-btn" title="Refresh Data" aria-label="Segarkan Data">
+            <svg class="dnc-svg"><use href="#icon-refresh"></use></svg>
+          </button>
+        </div>
+      </div>
+    </nav>
+
+    <!-- Bilah Atas HP (Khusus Mode Pengelola di Layar HP) -->
+    <div id="dnc-bilah-atas-hp" class="dnc-bilah-atas-hp dnc-disembunyikan">
+      <div id="dnc-hp-judul-menu" class="dnc-bilah-atas-kiri">Panel Pengelola</div>
+      <div class="dnc-bilah-atas-kanan">
+        <span id="dnc-hp-nama-user" class="dnc-bilah-user"></span>
+        <button type="button" id="dnc-btn-keluar-hp" class="dnc-btn dnc-btn-danger dnc-btn-sm">
+          <svg class="dnc-svg"><use href="#icon-logout"></use></svg> Keluar
+        </button>
+      </div>
+    </div>
+
+    <!-- Admin Indicator Strip (Desktop & Tablet - Strip Biru Eksisting) -->
+    <div id="dnc-admin-strip" class="dnc-admin-strip dnc-disembunyikan">
+      <div class="dnc-admin-strip-inner">
+        <div class="dnc-admin-badge">
+          <svg class="dnc-svg"><use href="#icon-shield"></use></svg>
+          <span id="dnc-admin-user-label">Mode Pengelola Aktif</span>
+          <span id="dnc-admin-role-pill" class="dnc-admin-role-pill">ADMIN</span>
+        </div>
+
+        <div id="dnc-admin-nav-tabs" class="dnc-admin-tabs">
+          <button type="button" class="dnc-admin-tab" data-menu="DNC-M1">
+            <svg class="dnc-svg"><use href="#icon-cloud-sun"></use></svg> Beranda Publik
+          </button>
+          <button type="button" class="dnc-admin-tab" data-menu="DNC-M3">
+            <svg class="dnc-svg"><use href="#icon-dashboard"></use></svg> Dashboard &amp; BMKG
+          </button>
+          <button type="button" class="dnc-admin-tab" data-menu="DNC-M4" data-admin-only="true">
+            <svg class="dnc-svg"><use href="#icon-map"></use></svg> Overlay Kalurahan
+          </button>
+          <button type="button" class="dnc-admin-tab" data-menu="DNC-M5">
+            <svg class="dnc-svg"><use href="#icon-edit"></use></svg> Input Cuaca
+          </button>
+          <button type="button" class="dnc-admin-tab" data-menu="DNC-M6" data-admin-only="true">
+            <svg class="dnc-svg"><use href="#icon-sliders"></use></svg> Pengaturan &amp; Akun
+          </button>
+          <button type="button" id="dnc-btn-keluar-desktop" class="dnc-admin-tab dnc-admin-tab-danger">
+            <svg class="dnc-svg"><use href="#icon-logout"></use></svg> Keluar
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Konten Utama -->
+    <main class="dnc-area-konten">
+      <div id="dnc-preview-app-slot"></div>
+
+      <!-- DNC-M1: BERANDA PRAKIRAAN CUACA PUBLIK -->
+      <section id="sec-dnc-m1">
+        <div class="dnc-info-bar dnc-neon-box">
+          <div class="dnc-clock-wrap">
+            <div class="dnc-clock-icon">
+              <svg class="dnc-svg"><use href="#icon-clock"></use></svg>
+            </div>
+            <div>
+              <div class="dnc-info-label">Informasi Waktu Akses</div>
+              <div id="dnc-live-clock" class="dnc-clock-value">Memuat waktu...</div>
+            </div>
+          </div>
+          <div class="dnc-target-date-wrap">
+            <div class="dnc-info-label">Menampilkan Prakiraan Cuaca Tanggal</div>
+            <div id="dnc-public-target-date" class="dnc-target-date-value">Memuat...</div>
+          </div>
+        </div>
+
+        <!-- DNC-F3: Filter Kabupaten/Kota & Pencarian Destinasi -->
+        <div class="dnc-filter-bar">
+          <div class="dnc-filter-group">
+            <div class="dnc-search-wrap">
+              <span class="dnc-search-icon"><svg class="dnc-svg"><use href="#icon-search"></use></svg></span>
+              <input type="search" id="dnc-search-destinasi" class="dnc-input" placeholder="Cari destinasi atau kecamatan...">
+            </div>
+            <select id="dnc-filter-kabupaten" class="dnc-select" style="width:auto; min-width:190px;" aria-label="Filter Kabupaten atau Kota">
+              <option value="Semua">Semua Kabupaten / Kota</option>
+              <option value="Kota Yogyakarta">Kota Yogyakarta</option>
+              <option value="Sleman">Sleman</option>
+              <option value="Bantul">Bantul</option>
+              <option value="Kulon Progo">Kulon Progo</option>
+              <option value="Gunungkidul">Gunungkidul</option>
+            </select>
+          </div>
+          <div id="dnc-public-count" class="dnc-filter-meta">0 destinasi</div>
+        </div>
+
+        <!-- DNC-F1: Grid Kartu Prakiraan Cuaca -->
+        <div id="dnc-data-grid" class="dnc-weather-grid"></div>
+
+        <div id="dnc-empty-public" class="dnc-empty-state dnc-disembunyikan">
+          <div class="dnc-empty-icon">
+            <svg class="dnc-svg"><use href="#icon-folder"></use></svg>
+          </div>
+          <h3 style="margin:0 0 6px;">Tidak ada data ditemukan</h3>
+          <p class="dnc-hint" style="font-size:0.85rem;">Belum ada prakiraan cuaca tayang atau tidak cocok dengan filter pencarian.</p>
+        </div>
+      </section>
+
+      <!-- DNC-M3: DASHBOARD MONITORING & SINKRONISASI BMKG -->
+      <section id="sec-dnc-m3" class="dnc-disembunyikan">
+        <div class="dnc-panel">
+          <div class="dnc-panel-head">
+            <h2 class="dnc-panel-title">
+              <svg class="dnc-svg"><use href="#icon-dashboard"></use></svg> Dashboard Monitoring &amp; Sinkronisasi BMKG
+            </h2>
+            <div class="dnc-panel-actions">
+              <button type="button" id="dnc-btn-sync-bmkg" class="dnc-btn dnc-btn-primary">
+                <svg class="dnc-svg"><use href="#icon-refresh"></use></svg> Tarik Data BMKG Sekarang
+              </button>
+            </div>
+          </div>
+
+          <!-- DNC-F6: Kartu KPI -->
+          <div class="dnc-kpi-grid">
+            <div class="dnc-kpi-card">
+              <div>
+                <div class="dnc-kpi-label">Destinasi Aktif Tayang</div>
+                <div id="dnc-kpi-destinasi" class="dnc-kpi-val">0</div>
+                <div class="dnc-kpi-sub">Overlay tampil di publik</div>
+              </div>
+              <div class="dnc-kpi-icon"><svg class="dnc-svg"><use href="#icon-pin"></use></svg></div>
+            </div>
+            <div class="dnc-kpi-card">
+              <div>
+                <div class="dnc-kpi-label">Kalurahan (adm4) Terpantau</div>
+                <div id="dnc-kpi-kalurahan" class="dnc-kpi-val">0</div>
+                <div class="dnc-kpi-sub">Kode unik API BMKG</div>
+              </div>
+              <div class="dnc-kpi-icon ungu"><svg class="dnc-svg"><use href="#icon-map"></use></svg></div>
+            </div>
+            <div id="dnc-kpi-waspada-card" class="dnc-kpi-card">
+              <div>
+                <div class="dnc-kpi-label">Status WASPADA (Petir)</div>
+                <div id="dnc-kpi-waspada" class="dnc-kpi-val">0</div>
+                <div class="dnc-kpi-sub">Pada tanggal tayang aktif</div>
+              </div>
+              <div class="dnc-kpi-icon merah"><svg class="dnc-svg"><use href="#icon-warn"></use></svg></div>
+            </div>
+            <div class="dnc-kpi-card">
+              <div>
+                <div class="dnc-kpi-label">Sinkronisasi Terakhir</div>
+                <div id="dnc-kpi-sync-terakhir" class="dnc-kpi-val kecil">Belum pernah</div>
+                <div id="dnc-kpi-sync-status" class="dnc-kpi-sub">Jadwal otomatis 05.30 &amp; 17.30 WIB</div>
+              </div>
+              <div class="dnc-kpi-icon hijau"><svg class="dnc-svg"><use href="#icon-satellite"></use></svg></div>
+            </div>
+          </div>
+
+          <!-- DNC-F7: Grafik Analitik & Tabel Log Sinkronisasi -->
+          <div class="dnc-grid-2">
+            <div>
+              <h3 style="margin:0 0 12px; font-size:0.95rem; font-weight:800;">Distribusi Kondisi Cuaca per Kabupaten/Kota</h3>
+              <div class="dnc-chart-wrap">
+                <canvas id="dnc-chart-cuaca"></canvas>
+              </div>
+            </div>
+            <div>
+              <h3 style="margin:0 0 12px; font-size:0.95rem; font-weight:800;">Riwayat Sinkronisasi BMKG Terbaru</h3>
+              <div class="dnc-pembungkus-tabel">
+                <table class="dnc-tabel">
+                  <thead>
+                    <tr>
+                      <th>Waktu</th>
+                      <th>Pemicu</th>
+                      <th>Status</th>
+                      <th>Ringkasan</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dnc-tabel-log-bmkg">
+                    <tr><td colspan="4" class="dnc-tabel-kosong">Memuat riwayat...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DNC-M4: MANAJEMEN OVERLAY KALURAHAN & MASTER DESTINASI -->
+      <section id="sec-dnc-m4" class="dnc-disembunyikan">
+        <div class="dnc-panel">
+          <div class="dnc-panel-head">
+            <h2 class="dnc-panel-title">
+              <svg class="dnc-svg"><use href="#icon-map"></use></svg> Manajemen Overlay Kalurahan &amp; Master Destinasi
+            </h2>
+            <div class="dnc-panel-actions">
+              <button type="button" id="dnc-btn-tambah-dest" class="dnc-btn dnc-btn-primary dnc-btn-sm">
+                <svg class="dnc-svg"><use href="#icon-plus"></use></svg> Tambah Destinasi
+              </button>
+              <button type="button" id="dnc-btn-tambah-kal" class="dnc-btn dnc-btn-secondary dnc-btn-sm">
+                <svg class="dnc-svg"><use href="#icon-plus"></use></svg> Tambah Kalurahan (adm4)
+              </button>
+              <button type="button" id="dnc-btn-impor-kal" class="dnc-btn dnc-btn-secondary dnc-btn-sm">
+                <svg class="dnc-svg"><use href="#icon-upload"></use></svg> Impor Massal Kalurahan
+              </button>
+            </div>
+          </div>
+
+          <div class="dnc-subtabs">
+            <button type="button" id="dnc-subtab-destinasi" class="dnc-subtab aktif">Master Destinasi (Overlay)</button>
+            <button type="button" id="dnc-subtab-kalurahan" class="dnc-subtab">Master Kalurahan BMKG (adm4)</button>
+          </div>
+
+          <!-- DNC-F10: Tabel Destinasi Wisata -->
+          <div id="dnc-wrap-destinasi">
+            <div class="dnc-form-group" style="max-width:340px;">
+              <input type="search" id="dnc-cari-m4-dest" class="dnc-input" placeholder="Cari destinasi, kalurahan, atau kabupaten...">
+            </div>
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-tabel">
+                <thead>
+                  <tr>
+                    <th>Urutan</th>
+                    <th>Nama Destinasi</th>
+                    <th>Overlay Kalurahan (adm4)</th>
+                    <th>Wilayah</th>
+                    <th>Kategori</th>
+                    <th>Status Tayang</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dnc-tabel-destinasi">
+                  <tr><td colspan="7" class="dnc-tabel-kosong">Belum ada data destinasi.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- DNC-F9: Tabel Master Kalurahan -->
+          <div id="dnc-wrap-kalurahan" class="dnc-disembunyikan">
+            <div class="dnc-form-group" style="max-width:340px;">
+              <input type="search" id="dnc-cari-m4-kal" class="dnc-input" placeholder="Cari kode adm4, kalurahan, atau kecamatan...">
+            </div>
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-tabel">
+                <thead>
+                  <tr>
+                    <th>Kode adm4 BMKG</th>
+                    <th>Kalurahan</th>
+                    <th>Kecamatan / Kapanewon</th>
+                    <th>Kabupaten / Kota</th>
+                    <th>Kode Perairan Maritim</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dnc-tabel-kalurahan">
+                  <tr><td colspan="6" class="dnc-tabel-kosong">Belum ada data kalurahan.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DNC-M5: KELOLA PRAKIRAAN CUACA & OVERRIDE MANUAL -->
+      <section id="sec-dnc-m5" class="dnc-disembunyikan">
+        <div class="dnc-panel">
+          <div class="dnc-panel-head">
+            <h2 class="dnc-panel-title">
+              <svg class="dnc-svg"><use href="#icon-edit"></use></svg> Form Input Prakiraan Cuaca &amp; Override Manual
+            </h2>
+            <div class="dnc-panel-actions">
+              <input type="date" id="dnc-m5-tanggal" class="dnc-input dnc-input-sm" style="width:auto; font-weight:700;" aria-label="Pilih Tanggal Prakiraan">
+              <select id="dnc-m5-filter-kab" class="dnc-select dnc-select-sm" style="width:auto;" aria-label="Filter Wilayah Form Cuaca">
+                <option value="Semua">Semua Wilayah</option>
+                <option value="Kota Yogyakarta">Kota Yogyakarta</option>
+                <option value="Sleman">Sleman</option>
+                <option value="Bantul">Bantul</option>
+                <option value="Kulon Progo">Kulon Progo</option>
+                <option value="Gunungkidul">Gunungkidul</option>
+              </select>
+              <button type="button" id="dnc-btn-sync-m5" class="dnc-btn dnc-btn-secondary dnc-btn-sm">
+                <svg class="dnc-svg"><use href="#icon-refresh"></use></svg> Tarik BMKG
+              </button>
+              <button type="button" id="dnc-btn-simpan-cuaca" class="dnc-btn dnc-btn-success dnc-btn-sm">
+                <svg class="dnc-svg"><use href="#icon-check"></use></svg> Simpan Cuaca
+              </button>
+            </div>
+          </div>
+
+          <div class="dnc-pembungkus-tabel">
+            <table class="dnc-tabel">
+              <thead>
+                <tr>
+                  <th>Lokasi Destinasi</th>
+                  <th>Kalurahan &amp; adm4</th>
+                  <th>08.00 WIB</th>
+                  <th>12.00 WIB</th>
+                  <th>16.00 WIB</th>
+                  <th>Gelombang</th>
+                  <th>Sumber &amp; Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="dnc-tabel-cuaca-admin">
+                <tr><td colspan="7" class="dnc-tabel-kosong">Pilih tanggal untuk memuat data prakiraan.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- DNC-M6: PENGATURAN APLIKASI & MANAJEMEN PENGGUNA -->
+      <section id="sec-dnc-m6" class="dnc-disembunyikan">
+        <div class="dnc-grid-2">
+          <!-- DNC-F13: Pengaturan Aplikasi -->
+          <div class="dnc-panel" style="margin-bottom:0;">
+            <div class="dnc-panel-head">
+              <h2 class="dnc-panel-title">
+                <svg class="dnc-svg"><use href="#icon-sliders"></use></svg> Pengaturan Tayangan &amp; BMKG
+              </h2>
+            </div>
+
+            <form id="dnc-form-pengaturan" novalidate>
+              <div class="dnc-form-group">
+                <label for="dnc-set-judul" class="dnc-label">Judul Utama Aplikasi</label>
+                <input type="text" id="dnc-set-judul" class="dnc-input" required>
+              </div>
+
+              <div class="dnc-form-group">
+                <label for="dnc-set-subjudul" class="dnc-label">Sub Judul (Periode Liburan / Event)</label>
+                <input type="text" id="dnc-set-subjudul" class="dnc-input" required>
+              </div>
+
+              <div class="dnc-form-group">
+                <label for="dnc-set-mode-tgl" class="dnc-label">Mode Tanggal Beranda Publik</label>
+                <select id="dnc-set-mode-tgl" class="dnc-select">
+                  <option value="otomatis_hari_ini">Otomatis Mengikuti Hari Ini (WIB)</option>
+                  <option value="kunci_manual">Kunci Tanggal Manual</option>
+                </select>
+              </div>
+
+              <div id="dnc-set-tgl-wrap" class="dnc-form-group">
+                <label for="dnc-set-tgl-aktif" class="dnc-label">Tanggal Publik Aktif (Mode Manual)</label>
+                <input type="date" id="dnc-set-tgl-aktif" class="dnc-input">
+              </div>
+
+              <div class="dnc-grid-2" style="gap:12px;">
+                <div class="dnc-form-group">
+                  <label for="dnc-set-periode-mulai" class="dnc-label">Periode Mulai</label>
+                  <input type="date" id="dnc-set-periode-mulai" class="dnc-input">
+                </div>
+                <div class="dnc-form-group">
+                  <label for="dnc-set-periode-selesai" class="dnc-label">Periode Selesai</label>
+                  <input type="date" id="dnc-set-periode-selesai" class="dnc-input">
+                </div>
+              </div>
+
+              <div class="dnc-form-group">
+                <label class="dnc-check-row">
+                  <input type="checkbox" id="dnc-set-cron-aktif" checked>
+                  <span>Aktifkan Penjadwalan Sinkronisasi Otomatis BMKG (05.30 &amp; 17.30 WIB)</span>
+                </label>
+              </div>
+
+              <button type="submit" id="dnc-btn-simpan-pengaturan" class="dnc-btn dnc-btn-primary dnc-btn-full">
+                <svg class="dnc-svg"><use href="#icon-check"></use></svg> Simpan Pengaturan Aplikasi
+              </button>
+            </form>
+          </div>
+
+          <!-- DNC-F14: Manajemen Pengguna -->
+          <div class="dnc-panel" style="margin-bottom:0;">
+            <div class="dnc-panel-head">
+              <h2 class="dnc-panel-title">
+                <svg class="dnc-svg"><use href="#icon-users"></use></svg> Manajemen Akun Pengelola
+              </h2>
+              <div class="dnc-panel-actions">
+                <button type="button" id="dnc-btn-ubah-sandi" class="dnc-btn dnc-btn-secondary dnc-btn-sm">
+                  <svg class="dnc-svg"><use href="#icon-lock"></use></svg> Ubah Sandi Saya
+                </button>
+                <button type="button" id="dnc-btn-tambah-user" class="dnc-btn dnc-btn-primary dnc-btn-sm">
+                  <svg class="dnc-svg"><use href="#icon-plus"></use></svg> Tambah Akun
+                </button>
+              </div>
+            </div>
+
+            <div class="dnc-pembungkus-tabel">
+              <table class="dnc-tabel">
+                <thead>
+                  <tr>
+                    <th>Nama &amp; Email</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="dnc-tabel-pengguna">
+                  <tr><td colspan="4" class="dnc-tabel-kosong">Belum ada daftar pengguna.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer CTA Bar Eksisting (Sumber BMKG | DINAS PARIWISATA DIY | Studio Video DNC-M2) -->
+    <div id="dnc-cta-bar" class="dnc-cta-bar">
+      <div class="dnc-cta-left">
+        <svg class="dnc-svg" style="color:var(--dnc-primary-light);"><use href="#icon-satellite"></use></svg>
+        <span>Sumber Data: <a href="https://www.bmkg.go.id/" target="_blank" rel="noopener noreferrer">https://www.bmkg.go.id/</a></span>
+      </div>
+
+      <div class="dnc-cta-center">DINAS PARIWISATA DIY</div>
+
+      <div class="dnc-cta-right">
+        <button type="button" id="dnc-btn-open-studio" class="dnc-cta-btn">
+          <svg class="dnc-svg"><use href="#icon-play"></use></svg> Animasi / Download Slide Cuaca
+        </button>
+      </div>
+    </div>
+
+    <!-- Footer Utama (Pemicu Login Admin Eksisting + Copyright DigitalNetCare) -->
+    <div class="dnc-footer-wrap">
+      <button type="button" id="dnc-btn-footer-admin" class="dnc-footer-admin-trigger">
+        Penata Layanan Operasional Bidang Pengembangan Destinasi Pariwisata
+      </button>
+      <footer class="dnc-footer">DigitalNetCare@copyright</footer>
+    </div>
+
+    <!-- Bottom Navigation Bar Melayang Khusus Admin HP -->
+    <nav id="dnc-tabbar-hp" class="dnc-tabbar-hp dnc-disembunyikan" aria-label="Navigasi Pengelola Mobile">
+      <button type="button" class="dnc-tabbar-item" data-menu="DNC-M1">
+        <svg class="dnc-svg"><use href="#icon-cloud-sun"></use></svg>
+        <span>Publik</span>
+      </button>
+      <button type="button" class="dnc-tabbar-item" data-menu="DNC-M3">
+        <svg class="dnc-svg"><use href="#icon-dashboard"></use></svg>
+        <span>Dashboard</span>
+      </button>
+      <button type="button" class="dnc-tabbar-item" data-menu="DNC-M4" data-admin-only="true">
+        <svg class="dnc-svg"><use href="#icon-map"></use></svg>
+        <span>Overlay</span>
+      </button>
+      <button type="button" class="dnc-tabbar-item" data-menu="DNC-M5">
+        <svg class="dnc-svg"><use href="#icon-edit"></use></svg>
+        <span>Cuaca</span>
+      </button>
+      <button type="button" id="dnc-tabbar-lainnya" class="dnc-tabbar-item">
+        <svg class="dnc-svg"><use href="#icon-more"></use></svg>
+        <span>Lainnya</span>
+      </button>
+    </nav>
+  </div>
+  <!-- ===== AKHIR BLOK: DNC_SHELL_UTAMA ===== -->
+
+  <!-- DNC-M2: OVERLAY PRESENTASI SLIDESHOW 1080p -->
+  <div id="dnc-slideshow-overlay" class="dnc-slideshow-overlay dnc-disembunyikan">
+    <div class="dnc-ss-topbar">
+      <div>
+        <h2 id="dnc-ss-title" class="dnc-ss-title">Mode Presentasi</h2>
+        <p id="dnc-ss-subtitle" class="dnc-ss-sub">Wilayah: Semua</p>
+      </div>
+      <div class="dnc-ss-actions">
+        <button type="button" id="dnc-btn-download-video" class="dnc-btn dnc-btn-primary dnc-btn-sm" style="border-radius:9999px;">
+          <svg class="dnc-svg"><use href="#icon-video"></use></svg> Download Video
+        </button>
+        <button type="button" id="dnc-btn-stop-ss" class="dnc-btn dnc-btn-danger dnc-btn-sm" style="border-radius:9999px;">
+          <svg class="dnc-svg"><use href="#icon-close"></use></svg> Tutup
+        </button>
+      </div>
+    </div>
+    <div class="dnc-ss-progress-track">
+      <div id="dnc-ss-progress-bar" class="dnc-ss-progress-bar"></div>
+    </div>
+    <div class="dnc-ss-stage">
+      <div id="dnc-ss-scale-wrap" class="dnc-ss-scale-wrap">
+        <div id="dnc-ss-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== BLOK: DNC_MODAL_DAN_FEEDBACK ===== -->
+  <!-- 1 Modal Dinamis Tunggal -->
+  <div id="dnc-modal" class="dnc-modal-backdrop dnc-disembunyikan" role="dialog" aria-modal="true" aria-labelledby="dnc-modal-judul">
+    <div class="dnc-modal-box">
+      <div class="dnc-modal-head">
+        <h3 id="dnc-modal-judul" class="dnc-modal-title">Judul Modal</h3>
+        <button type="button" id="dnc-modal-tutup" class="dnc-modal-close" aria-label="Tutup modal">
+          <svg class="dnc-svg"><use href="#icon-close"></use></svg>
+        </button>
+      </div>
+      <div id="dnc-modal-isi" class="dnc-modal-body"></div>
+      <div id="dnc-modal-aksi" class="dnc-modal-foot"></div>
+    </div>
+  </div>
+
+  <!-- Modal Konfirmasi -->
+  <div id="dnc-konfirmasi" class="dnc-modal-backdrop dnc-disembunyikan" role="alertdialog" aria-modal="true" aria-labelledby="dnc-konfirmasi-judul">
+    <div class="dnc-modal-box" style="max-width:420px; height:auto;">
+      <div class="dnc-modal-head">
+        <h3 id="dnc-konfirmasi-judul" class="dnc-modal-title">Konfirmasi</h3>
+      </div>
+      <div id="dnc-konfirmasi-pesan" class="dnc-modal-body" style="font-size:0.9rem;"></div>
+      <div class="dnc-modal-foot">
+        <button type="button" id="dnc-konfirmasi-batal" class="dnc-btn dnc-btn-secondary dnc-btn-sm">Batal</button>
+        <button type="button" id="dnc-konfirmasi-ya" class="dnc-btn dnc-btn-danger dnc-btn-sm">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom Sheet "Lainnya" HP -->
+  <div id="dnc-sheet-lainnya" class="dnc-sheet-backdrop dnc-disembunyikan">
+    <div class="dnc-sheet-box">
+      <div class="dnc-sheet-handle"></div>
+      <h4 style="margin:0 0 12px; font-size:0.92rem; font-weight:800;">Menu Lainnya</h4>
+      <div id="dnc-sheet-list" class="dnc-sheet-list"></div>
+    </div>
+  </div>
+
+  <!-- Full Page Loader -->
+  <div id="dnc-full-loader" class="dnc-full-loader dnc-disembunyikan">
+    <div class="dnc-spinner"></div>
+    <div id="dnc-full-loader-msg" style="font-weight:700; font-size:0.95rem;">Memuat...</div>
+  </div>
+
+  <!-- Wadah Toast Notifikasi -->
+  <div id="dnc-toast-wrap" class="dnc-toast-wrap" aria-live="polite"></div>
+  <!-- ===== AKHIR BLOK: DNC_MODAL_DAN_FEEDBACK ===== -->
+
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
