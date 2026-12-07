@@ -814,7 +814,93 @@ function petakanSlotHarianBmkg(slots) {
   });
 }
 
-async function eksekusiSinkronisasiBmkg() {
+async function ambilJsonBmkgDenganRetry(kodeAdm4, maksCoba = 3) {
+  const url = `https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=${encodeURIComponent(kodeAdm4)}`;
+  let errorTerakhir = null;
+  for (let coba = 1; coba <= maksCoba; coba++) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 12000) : null;
+    try {
+      const resp = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (resp.status === 429 || resp.status >= 500) {
+        throw new Error(`HTTP ${resp.status} (pembatasan server BMKG)`);
+      }
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      return await resp.json();
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+      errorTerakhir = e && e.name === 'AbortError' ? new Error('Timeout 12 detik') : e;
+      if (coba < maksCoba) {
+        const jedaMs = 2500 * Math.pow(2, coba - 1);
+        await new Promise(r => setTimeout(r, jedaMs));
+      }
+    }
+  }
+  throw errorTerakhir || new Error('Gagal mengambil data BMKG');
+}
+
+async function prosesSatuKalurahanBmkg(itemKal, nowIso) {
+  const json = await ambilJsonBmkgDenganRetry(itemKal.kode_adm4, 3);
+  const blokCuaca = json && json.data && json.data[0] && Array.isArray(json.data[0].cuaca)
+    ? json.data[0].cuaca.flat()
+    : [];
+  const harian = petakanSlotHarianBmkg(blokCuaca);
+  if (!harian.length) throw new Error('Data slot BMKG kosong');
+
+  const ckRows = harian.map(h => ({
+    kalurahan_id: itemKal.kalurahan_id,
+    tanggal_prakiraan: h.tanggal_prakiraan,
+    cuaca_08: h.cuaca_08,
+    cuaca_12: h.cuaca_12,
+    cuaca_16: h.cuaca_16,
+    suhu_min: h.suhu_min,
+    suhu_max: h.suhu_max,
+    waktu_tarik_bmkg: nowIso
+  }));
+  const { error: errCk } = await sb.from('cuaca_kalurahan_bmkg').upsert(ckRows, { onConflict: 'kalurahan_id,tanggal_prakiraan' });
+  if (errCk) throw new Error(terjemahkanErrorPg(errCk, 'cache kalurahan BMKG'));
+
+  // Cek baris override agar tidak tertimpa
+  const destIds = itemKal.destinasi.map(d => d.id);
+  const tglList = harian.map(h => h.tanggal_prakiraan);
+  const { data: eksisting, error: errEks } = await sb
+    .from('prakiraan_cuaca_destinasi')
+    .select('destinasi_id, tanggal_prakiraan, is_manual_override, tinggi_gelombang')
+    .in('destinasi_id', destIds)
+    .in('tanggal_prakiraan', tglList);
+  if (errEks) throw new Error(terjemahkanErrorPg(errEks, 'cek override cuaca'));
+
+  const mapEks = new Map((eksisting || []).map(e => [`${e.destinasi_id}|${e.tanggal_prakiraan}`, e]));
+  const prkUpsert = [];
+
+  itemKal.destinasi.forEach(dest => {
+    harian.forEach(h => {
+      const prev = mapEks.get(`${dest.id}|${h.tanggal_prakiraan}`);
+      if (prev && prev.is_manual_override) return;
+      prkUpsert.push({
+        destinasi_id: dest.id,
+        tanggal_prakiraan: h.tanggal_prakiraan,
+        cuaca_08: h.cuaca_08,
+        cuaca_12: h.cuaca_12,
+        cuaca_16: h.cuaca_16,
+        tinggi_gelombang: dest.is_pantai ? (prev ? prev.tinggi_gelombang || '' : '') : '-',
+        sumber_data: 'BMKG_OTOMATIS',
+        is_manual_override: false,
+        diperbarui_oleh: stateMemori.user ? stateMemori.user.id : null,
+        diperbarui_pada: nowIso
+      });
+    });
+  });
+
+  if (prkUpsert.length) {
+    const { error: errPrk } = await sb.from('prakiraan_cuaca_destinasi').upsert(prkUpsert, { onConflict: 'destinasi_id,tanggal_prakiraan' });
+    if (errPrk) throw new Error(terjemahkanErrorPg(errPrk, 'simpan prakiraan BMKG'));
+  }
+  return prkUpsert.length;
+}
+
+async function eksekusiSinkronisasiBmkg(onProgress = null) {
   const nowIso = new Date().toISOString();
 
   if (IS_PREVIEW) {
@@ -865,12 +951,12 @@ async function eksekusiSinkronisasiBmkg() {
       jumlah_destinasi_diperbarui: countUpdate,
       pesan_ringkas: `Simulasi tarik BMKG selesai (${kalUnik.length} kalurahan, ${countUpdate} destinasi).`
     });
-    return { jumlah_kalurahan: kalUnik.length, jumlah_destinasi_diperbarui: countUpdate, mode: 'preview' };
+    return { jumlah_kalurahan: kalUnik.length, total_kalurahan: kalUnik.length, gagal_kalurahan: 0, jumlah_destinasi_diperbarui: countUpdate, mode: 'preview' };
   }
 
   await initSupabase();
 
-  // 1. Prioritas utama: Panggil Supabase Edge Function 'sync-bmkg'
+  // 1. Prioritas utama: Panggil Supabase Edge Function 'sync-bmkg' bila tersedia
   try {
     const { data, error } = await sb.functions.invoke('sync-bmkg', {
       body: { pemicu: 'MANUAL_ADMIN', user_id: stateMemori.user ? stateMemori.user.id : null }
@@ -878,13 +964,15 @@ async function eksekusiSinkronisasiBmkg() {
     if (!error && data && data.success) {
       return {
         jumlah_kalurahan: data.jumlah_kalurahan || 0,
+        total_kalurahan: data.jumlah_kalurahan || 0,
+        gagal_kalurahan: 0,
         jumlah_destinasi_diperbarui: data.jumlah_destinasi_diperbarui || 0,
         mode: 'edge_function'
       };
     }
   } catch (_) {}
 
-  // 2. Fallback langsung dari browser ke API Terbuka BMKG adm4 bila Edge Function belum di-deploy
+  // 2. Fallback langsung dari browser ke API Terbuka BMKG adm4 (jeda aman anti-rate-limit + auto-retry + putaran ulang)
   const destAktif = await muatMasterDestinasi(true);
   if (!destAktif.length) throw new Error('Belum ada destinasi aktif (tampil_publik) untuk ditarik data BMKG-nya.');
 
@@ -905,83 +993,46 @@ async function eksekusiSinkronisasiBmkg() {
 
   const daftarKal = Array.from(kalMap.values());
   let suksesKal = 0;
-  let gagalKal = 0;
   let totalDestDiperbarui = 0;
-  const catatanGalat = [];
+  const gagalPutaran1 = [];
 
   for (let i = 0; i < daftarKal.length; i++) {
     const itemKal = daftarKal[i];
+    if (typeof onProgress === 'function') onProgress(`Menarik BMKG (${i + 1}/${daftarKal.length})...`);
     try {
-      const resp = await fetch(`https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=${encodeURIComponent(itemKal.kode_adm4)}`);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const json = await resp.json();
-      const blokCuaca = json && json.data && json.data[0] && Array.isArray(json.data[0].cuaca)
-        ? json.data[0].cuaca.flat()
-        : [];
-      const harian = petakanSlotHarianBmkg(blokCuaca);
-      if (!harian.length) throw new Error('Data slot BMKG kosong');
-
-      const ckRows = harian.map(h => ({
-        kalurahan_id: itemKal.kalurahan_id,
-        tanggal_prakiraan: h.tanggal_prakiraan,
-        cuaca_08: h.cuaca_08,
-        cuaca_12: h.cuaca_12,
-        cuaca_16: h.cuaca_16,
-        suhu_min: h.suhu_min,
-        suhu_max: h.suhu_max,
-        waktu_tarik_bmkg: nowIso
-      }));
-      await sb.from('cuaca_kalurahan_bmkg').upsert(ckRows, { onConflict: 'kalurahan_id,tanggal_prakiraan' });
-
-      // Cek baris override agar tidak tertimpa
-      const destIds = itemKal.destinasi.map(d => d.id);
-      const tglList = harian.map(h => h.tanggal_prakiraan);
-      const { data: eksisting } = await sb
-        .from('prakiraan_cuaca_destinasi')
-        .select('destinasi_id, tanggal_prakiraan, is_manual_override, tinggi_gelombang')
-        .in('destinasi_id', destIds)
-        .in('tanggal_prakiraan', tglList);
-
-      const mapEks = new Map((eksisting || []).map(e => [`${e.destinasi_id}|${e.tanggal_prakiraan}`, e]));
-      const prkUpsert = [];
-
-      itemKal.destinasi.forEach(dest => {
-        harian.forEach(h => {
-          const prev = mapEks.get(`${dest.id}|${h.tanggal_prakiraan}`);
-          if (prev && prev.is_manual_override) return;
-          prkUpsert.push({
-            destinasi_id: dest.id,
-            tanggal_prakiraan: h.tanggal_prakiraan,
-            cuaca_08: h.cuaca_08,
-            cuaca_12: h.cuaca_12,
-            cuaca_16: h.cuaca_16,
-            tinggi_gelombang: dest.is_pantai ? (prev ? prev.tinggi_gelombang || '' : '') : '-',
-            sumber_data: 'BMKG_OTOMATIS',
-            is_manual_override: false,
-            diperbarui_oleh: stateMemori.user ? stateMemori.user.id : null,
-            diperbarui_pada: nowIso
-          });
-        });
-      });
-
-      if (prkUpsert.length) {
-        await sb.from('prakiraan_cuaca_destinasi').upsert(prkUpsert, { onConflict: 'destinasi_id,tanggal_prakiraan' });
-        totalDestDiperbarui += prkUpsert.length;
-      }
+      totalDestDiperbarui += await prosesSatuKalurahanBmkg(itemKal, nowIso);
       suksesKal++;
     } catch (e) {
-      gagalKal++;
-      catatanGalat.push(`${itemKal.kode_adm4}: ${e.message}`);
+      gagalPutaran1.push({ itemKal, pesan: e.message });
     }
-
-    // Jeda 350ms antar adm4 agar patuh batas akses BMKG (maks 60 req/menit)
-    if (i < daftarKal.length - 1) await new Promise(r => setTimeout(r, 350));
+    // Jeda 1.5 detik antar adm4 agar tidak memicu burst rate-limit server BMKG
+    if (i < daftarKal.length - 1) await new Promise(r => setTimeout(r, 1500));
   }
 
-  const statusLog = gagalKal === 0 ? 'BERHASIL' : (suksesKal > 0 ? 'SEBAGIAN_GAGAL' : 'GAGAL');
-  const pesanRingkas = gagalKal === 0
+  // Putaran ulang otomatis (Second Pass) khusus kalurahan yang sempat terkena batas akses
+  const catatanGalat = [];
+  let gagalAkhir = 0;
+  if (gagalPutaran1.length > 0) {
+    if (typeof onProgress === 'function') onProgress(`Jeda ulang ${gagalPutaran1.length} kalurahan...`);
+    await new Promise(r => setTimeout(r, 4000));
+    for (let j = 0; j < gagalPutaran1.length; j++) {
+      const { itemKal } = gagalPutaran1[j];
+      if (typeof onProgress === 'function') onProgress(`Ulang BMKG (${j + 1}/${gagalPutaran1.length})...`);
+      try {
+        totalDestDiperbarui += await prosesSatuKalurahanBmkg(itemKal, nowIso);
+        suksesKal++;
+      } catch (e) {
+        gagalAkhir++;
+        catatanGalat.push(`${itemKal.kode_adm4}: ${e.message}`);
+      }
+      if (j < gagalPutaran1.length - 1) await new Promise(r => setTimeout(r, 2000));
+    }
+  }
+
+  const statusLog = gagalAkhir === 0 ? 'BERHASIL' : (suksesKal > 0 ? 'SEBAGIAN_GAGAL' : 'GAGAL');
+  const pesanRingkas = gagalAkhir === 0
     ? `Sinkronisasi langsung berhasil untuk ${suksesKal} kalurahan (${totalDestDiperbarui} baris prakiraan).`
-    : `Berhasil ${suksesKal}, gagal ${gagalKal}. ${catatanGalat.slice(0, 2).join('; ')}`;
+    : `Berhasil ${suksesKal}, gagal ${gagalAkhir}. ${catatanGalat.slice(0, 3).join('; ')}`;
 
   await sb.from('log_sinkronisasi_bmkg').insert({
     pemicu: 'MANUAL_ADMIN',
@@ -993,7 +1044,13 @@ async function eksekusiSinkronisasiBmkg() {
   });
 
   if (statusLog === 'GAGAL') throw new Error(pesanRingkas);
-  return { jumlah_kalurahan: suksesKal, jumlah_destinasi_diperbarui: totalDestDiperbarui, mode: 'direct_bmkg' };
+  return {
+    jumlah_kalurahan: suksesKal,
+    total_kalurahan: daftarKal.length,
+    gagal_kalurahan: gagalAkhir,
+    jumlah_destinasi_diperbarui: totalDestDiperbarui,
+    mode: 'direct_bmkg'
+  };
 }
 // ===== AKHIR BLOK: DNC_DATA_LAYER =====
 
@@ -1640,7 +1697,7 @@ function buatHtmlSlide(slideObj, wilayah, tema, flashState = false) {
         </div>
       </div>
       <div style="margin-top:24px;padding-top:24px;border-top:2px solid ${isDark ? 'rgba(51,65,85,0.6)' : '#e2e8f0'};text-align:center;color:${sideTxt};font-size:21px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;">
-        Sumber Data: BMKG (bmkg.go.id) &bull; DINAS PARIWISATA DIY &bull; DigitalNetCare@copyright
+        Sumber Data: BMKG (bmkg.go.id) &bull; DINAS PARIWISATA DIY
       </div>
     </div>`;
 }
@@ -2013,11 +2070,17 @@ async function muatDashboardBmkg(paksa = false) {
 
 async function jalankanTarikBmkg(btn) {
   await denganLoading(btn, 'Menarik BMKG...', async () => {
-    const res = await eksekusiSinkronisasiBmkg();
+    const res = await eksekusiSinkronisasiBmkg((statusTeks) => {
+      if (btn) btn.textContent = statusTeks;
+    });
     stateMemori.sudahDimuat.publik = false;
     stateMemori.sudahDimuat.dashboard = false;
     stateMemori.sudahDimuat.cuacaAdmin = false;
-    tampilkanToast(`Sinkronisasi BMKG selesai: ${res.jumlah_kalurahan} kalurahan, ${res.jumlah_destinasi_diperbarui} baris prakiraan diperbarui.`, 'success');
+    if (res && res.gagal_kalurahan > 0) {
+      tampilkanToast(`Sinkronisasi BMKG selesai sebagian: ${res.jumlah_kalurahan}/${res.total_kalurahan} kalurahan berhasil (${res.gagal_kalurahan} gagal).`, 'warning');
+    } else {
+      tampilkanToast(`Sinkronisasi BMKG selesai: ${res.jumlah_kalurahan} kalurahan, ${res.jumlah_destinasi_diperbarui} baris prakiraan diperbarui.`, 'success');
+    }
     if (stateMemori.menuAktif === 'DNC-M3') await muatDashboardBmkg(true);
     if (stateMemori.menuAktif === 'DNC-M5') await muatFormCuacaAdmin(true);
     await muatBerandaPublik(true);
