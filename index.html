@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Sistem Prakiraan Cuaca Destinasi DIY</title>
   <link rel="icon" type="image/png" href="./favicon.png">
-  <link rel="stylesheet" href="./style.css?v=2">
+  <link rel="stylesheet" href="./style.css?v=3">
 </head>
 <body>
 
@@ -232,6 +232,12 @@
               <svg class="dnc-svg"><use href="#icon-dashboard"></use></svg> Dashboard Monitoring &amp; Sinkronisasi BMKG
             </h2>
             <div class="dnc-panel-actions">
+              <button type="button" id="dnc-btn-toggle-auto-sync" class="dnc-btn dnc-btn-secondary dnc-btn-sm">
+                <svg class="dnc-svg"><use href="#icon-clock"></use></svg> <span id="dnc-label-auto-sync">Tarik Otomatis: AKTIF</span>
+              </button>
+              <button type="button" id="dnc-btn-atur-jadwal-sync" class="dnc-btn dnc-btn-secondary dnc-btn-sm">
+                <svg class="dnc-svg"><use href="#icon-sliders"></use></svg> Atur Waktu Tarik
+              </button>
               <button type="button" id="dnc-btn-sync-bmkg" class="dnc-btn dnc-btn-primary">
                 <svg class="dnc-svg"><use href="#icon-refresh"></use></svg> Tarik Data BMKG Sekarang
               </button>
@@ -452,6 +458,7 @@
               <div class="dnc-form-group">
                 <label for="dnc-set-mode-tgl" class="dnc-label">Mode Tanggal Beranda Publik</label>
                 <select id="dnc-set-mode-tgl" class="dnc-select">
+                  <option value="otomatis_besok">Otomatis H+1 / Prakiraan Besok (WIB)</option>
                   <option value="otomatis_hari_ini">Otomatis Mengikuti Hari Ini (WIB)</option>
                   <option value="kunci_manual">Kunci Tanggal Manual</option>
                 </select>
@@ -476,8 +483,19 @@
               <div class="dnc-form-group">
                 <label class="dnc-check-row">
                   <input type="checkbox" id="dnc-set-cron-aktif" checked>
-                  <span>Aktifkan Penjadwalan Sinkronisasi Otomatis BMKG (05.30 &amp; 17.30 WIB)</span>
+                  <span>Aktifkan Penjadwalan Tarik Otomatis BMKG</span>
                 </label>
+              </div>
+
+              <div class="dnc-grid-2" style="gap:12px;">
+                <div class="dnc-form-group">
+                  <label for="dnc-set-jam-1" class="dnc-label">Waktu Tarik 1 (WIB)</label>
+                  <input type="time" id="dnc-set-jam-1" class="dnc-input" value="05:30" required>
+                </div>
+                <div class="dnc-form-group">
+                  <label for="dnc-set-jam-2" class="dnc-label">Waktu Tarik 2 (WIB, Opsional)</label>
+                  <input type="time" id="dnc-set-jam-2" class="dnc-input" value="17:30">
+                </div>
               </div>
 
               <button type="submit" id="dnc-btn-simpan-pengaturan" class="dnc-btn dnc-btn-primary dnc-btn-full">
@@ -645,6 +663,6 @@
   <div id="dnc-toast-wrap" class="dnc-toast-wrap" aria-live="polite"></div>
   <!-- ===== AKHIR BLOK: DNC_MODAL_DAN_FEEDBACK ===== -->
 
-  <script type="module" src="./app.js?v=2"></script>
+  <script type="module" src="./app.js?v=3"></script>
 </body>
 </html>

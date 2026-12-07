@@ -296,11 +296,13 @@ const memoriPreview = IS_PREVIEW ? (() => {
       kunci_konfigurasi: 'utama',
       judul_utama: 'Prakiraan Cuaca Di Kawasan Destinasi DIY',
       sub_judul: 'Layanan Informasi Cuaca Wisata Berbasis BMKG',
-      mode_tanggal_publik: 'otomatis_hari_ini',
-      tanggal_publik_aktif: hariIni,
+      mode_tanggal_publik: 'otomatis_besok',
+      tanggal_publik_aktif: besok,
       periode_mulai: hariIni,
       periode_selesai: besok,
       sinkron_bmkg_otomatis: true,
+      jam_sinkron_1: '05:30',
+      jam_sinkron_2: '17:30',
       diperbarui_pada: new Date().toISOString()
     },
     kalurahan: [
@@ -353,11 +355,14 @@ function terjemahkanErrorPg(error, konteks = 'operasi database') {
 
 function dapatkanTanggalPublikAktif() {
   const cfg = stateMemori.pengaturan;
-  if (!cfg) return todayWibISO();
+  if (!cfg) return tambahHariISO(todayWibISO(), 1);
   if (cfg.mode_tanggal_publik === 'kunci_manual' && cfg.tanggal_publik_aktif) {
     return String(cfg.tanggal_publik_aktif).slice(0, 10);
   }
-  return todayWibISO();
+  if (cfg.mode_tanggal_publik === 'otomatis_hari_ini') {
+    return todayWibISO();
+  }
+  return tambahHariISO(todayWibISO(), 1);
 }
 
 function gabungDestinasiKalurahan(destList, kalList) {
@@ -389,16 +394,21 @@ async function muatPengaturanAplikasi() {
     .eq('kunci_konfigurasi', 'utama')
     .maybeSingle();
   if (error) throw new Error(terjemahkanErrorPg(error, 'pengaturan aplikasi'));
-  stateMemori.pengaturan = data || {
+  const defaultCfg = {
     kunci_konfigurasi: 'utama',
     judul_utama: 'Prakiraan Cuaca Di Kawasan Destinasi DIY',
     sub_judul: 'Dinas Pariwisata Daerah Istimewa Yogyakarta',
-    mode_tanggal_publik: 'otomatis_hari_ini',
-    tanggal_publik_aktif: todayWibISO(),
+    mode_tanggal_publik: 'otomatis_besok',
+    tanggal_publik_aktif: tambahHariISO(todayWibISO(), 1),
     periode_mulai: todayWibISO(),
     periode_selesai: tambahHariISO(todayWibISO(), 2),
-    sinkron_bmkg_otomatis: true
+    sinkron_bmkg_otomatis: true,
+    jam_sinkron_1: '05:30',
+    jam_sinkron_2: '17:30'
   };
+  stateMemori.pengaturan = data
+    ? { ...defaultCfg, ...data, jam_sinkron_1: data.jam_sinkron_1 || '05:30', jam_sinkron_2: data.jam_sinkron_2 ?? '17:30' }
+    : defaultCfg;
   stateMemori.sudahDimuat.pengaturan = true;
   return stateMemori.pengaturan;
 }
@@ -410,8 +420,18 @@ async function simpanPengaturanAplikasi(payload) {
     return stateMemori.pengaturan;
   }
   await initSupabase();
+  const prev = stateMemori.pengaturan || {};
   const row = {
     kunci_konfigurasi: 'utama',
+    judul_utama: prev.judul_utama || 'Prakiraan Cuaca Di Kawasan Destinasi DIY',
+    sub_judul: prev.sub_judul || 'Dinas Pariwisata Daerah Istimewa Yogyakarta',
+    mode_tanggal_publik: prev.mode_tanggal_publik || 'otomatis_besok',
+    tanggal_publik_aktif: prev.tanggal_publik_aktif || null,
+    periode_mulai: prev.periode_mulai || null,
+    periode_selesai: prev.periode_selesai || null,
+    sinkron_bmkg_otomatis: prev.sinkron_bmkg_otomatis !== false,
+    jam_sinkron_1: prev.jam_sinkron_1 || '05:30',
+    jam_sinkron_2: prev.jam_sinkron_2 || null,
     ...payload,
     diperbarui_pada: new Date().toISOString()
   };
@@ -900,7 +920,7 @@ async function prosesSatuKalurahanBmkg(itemKal, nowIso) {
   return prkUpsert.length;
 }
 
-async function eksekusiSinkronisasiBmkg(onProgress = null) {
+async function eksekusiSinkronisasiBmkg(onProgress = null, pemicu = 'MANUAL_ADMIN') {
   const nowIso = new Date().toISOString();
 
   if (IS_PREVIEW) {
@@ -956,21 +976,34 @@ async function eksekusiSinkronisasiBmkg(onProgress = null) {
 
   await initSupabase();
 
-  // 1. Prioritas utama: Panggil Supabase Edge Function 'sync-bmkg' bila tersedia
+  // 1. Prioritas utama: Panggil Supabase Edge Function 'sync-bmkg' (server-side, bebas CORS browser)
   try {
+    if (typeof onProgress === 'function') onProgress('Menghubungi server sync-bmkg...');
     const { data, error } = await sb.functions.invoke('sync-bmkg', {
-      body: { pemicu: 'MANUAL_ADMIN', user_id: stateMemori.user ? stateMemori.user.id : null }
+      body: {
+        pemicu: pemicu || 'MANUAL_ADMIN',
+        user_id: stateMemori.user ? stateMemori.user.id : null,
+        force: true
+      }
     });
-    if (!error && data && data.success) {
+    if (!error && data && typeof data.jumlah_kalurahan === 'number') {
+      if (data.status === 'GAGAL') {
+        throw new Error(data.pesan_ringkas || 'Sinkronisasi server BMKG gagal.');
+      }
       return {
         jumlah_kalurahan: data.jumlah_kalurahan || 0,
-        total_kalurahan: data.jumlah_kalurahan || 0,
-        gagal_kalurahan: 0,
+        total_kalurahan: data.total_kalurahan || data.jumlah_kalurahan || 0,
+        gagal_kalurahan: data.gagal_kalurahan || 0,
         jumlah_destinasi_diperbarui: data.jumlah_destinasi_diperbarui || 0,
+        pesan_ringkas: data.pesan_ringkas || '',
         mode: 'edge_function'
       };
     }
-  } catch (_) {}
+  } catch (edgeErr) {
+    if (edgeErr && edgeErr.message && edgeErr.message.includes('Sinkronisasi server BMKG gagal')) {
+      throw edgeErr;
+    }
+  }
 
   // 2. Fallback langsung dari browser ke API Terbuka BMKG adm4 (jeda aman anti-rate-limit + auto-retry + putaran ulang)
   const destAktif = await muatMasterDestinasi(true);
@@ -1031,11 +1064,11 @@ async function eksekusiSinkronisasiBmkg(onProgress = null) {
 
   const statusLog = gagalAkhir === 0 ? 'BERHASIL' : (suksesKal > 0 ? 'SEBAGIAN_GAGAL' : 'GAGAL');
   const pesanRingkas = gagalAkhir === 0
-    ? `Sinkronisasi langsung berhasil untuk ${suksesKal} kalurahan (${totalDestDiperbarui} baris prakiraan).`
-    : `Berhasil ${suksesKal}, gagal ${gagalAkhir}. ${catatanGalat.slice(0, 3).join('; ')}`;
+    ? `Sinkronisasi browser berhasil untuk ${suksesKal} kalurahan (${totalDestDiperbarui} baris prakiraan).`
+    : `Berhasil ${suksesKal}, gagal ${gagalAkhir} (Fallback Browser — deploy Edge Function sync-bmkg untuk bebas CORS). Gagal: ${catatanGalat.join('; ')}`;
 
   await sb.from('log_sinkronisasi_bmkg').insert({
-    pemicu: 'MANUAL_ADMIN',
+    pemicu: pemicu || 'MANUAL_ADMIN',
     status: statusLog,
     jumlah_kalurahan: suksesKal,
     jumlah_destinasi_diperbarui: totalDestDiperbarui,
@@ -2052,12 +2085,14 @@ async function muatDashboardBmkg(paksa = false) {
     $('dnc-kpi-waspada').textContent = String(jmlWaspada);
     $('dnc-kpi-waspada-card').classList.toggle('bahaya', jmlWaspada > 0);
 
+    renderStatusAutoSyncUI();
     if (logs.length) {
       $('dnc-kpi-sync-terakhir').textContent = formatWaktuWib(logs[0].dibuat_pada);
-      $('dnc-kpi-sync-status').textContent = `Status: ${logs[0].status} (${logs[0].jumlah_kalurahan} kalurahan)`;
+      const jadwalInfo = formatRingkasJadwalSync();
+      $('dnc-kpi-sync-status').textContent = `${logs[0].status} (${logs[0].jumlah_kalurahan} kalurahan) • ${jadwalInfo}`;
     } else {
       $('dnc-kpi-sync-terakhir').textContent = 'Belum pernah';
-      $('dnc-kpi-sync-status').textContent = 'Klik "Tarik Data BMKG Sekarang"';
+      $('dnc-kpi-sync-status').textContent = formatRingkasJadwalSync();
     }
 
     renderTabelLogBmkg(logs);
@@ -2068,18 +2103,160 @@ async function muatDashboardBmkg(paksa = false) {
   }
 }
 
+function jamWibSekarangHHMM() {
+  const now = new Date();
+  const utcMs = now.getTime() + (now.getTimezoneOffset() * 60000);
+  const wib = new Date(utcMs + (7 * 3600000));
+  return `${String(wib.getHours()).padStart(2, '0')}:${String(wib.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatRingkasJadwalSync() {
+  const cfg = stateMemori.pengaturan || {};
+  if (cfg.sinkron_bmkg_otomatis === false) return 'Auto-Tarik: NONAKTIF';
+  const daftarJam = [cfg.jam_sinkron_1 || '05:30', cfg.jam_sinkron_2 || ''].filter(Boolean);
+  return `Auto-Tarik: ${daftarJam.join(' & ')} WIB`;
+}
+
+function renderStatusAutoSyncUI() {
+  const cfg = stateMemori.pengaturan || {};
+  const aktif = cfg.sinkron_bmkg_otomatis !== false;
+  const btn = $('dnc-btn-toggle-auto-sync');
+  const lbl = $('dnc-label-auto-sync');
+  if (!btn || !lbl) return;
+  const daftarJam = [cfg.jam_sinkron_1 || '05:30', cfg.jam_sinkron_2 || ''].filter(Boolean);
+  lbl.textContent = aktif ? `Tarik Otomatis: AKTIF (${daftarJam.join(', ')})` : 'Tarik Otomatis: NONAKTIF';
+  btn.classList.toggle('dnc-btn-success', aktif);
+  btn.classList.toggle('dnc-btn-secondary', !aktif);
+}
+
+async function toggleAutoSync(btn) {
+  if (!stateMemori.user || stateMemori.user.role !== 'admin') {
+    tampilkanToast('Hanya Administrator yang dapat mengubah status Tarik Otomatis.', 'warning');
+    return;
+  }
+  const cfg = stateMemori.pengaturan || {};
+  const statusBaru = cfg.sinkron_bmkg_otomatis === false;
+  await denganLoading(btn, 'Menyimpan...', async () => {
+    await simpanPengaturanAplikasi({ sinkron_bmkg_otomatis: statusBaru });
+    renderStatusAutoSyncUI();
+    isiFormPengaturan();
+    if (stateMemori.menuAktif === 'DNC-M3') await muatDashboardBmkg(true);
+    tampilkanToast(statusBaru ? 'Tarik Otomatis BMKG diaktifkan.' : 'Tarik Otomatis BMKG dinonaktifkan.', 'success');
+  });
+}
+
+function bukaModalAturJadwalSync() {
+  if (!stateMemori.user || stateMemori.user.role !== 'admin') {
+    tampilkanToast('Hanya Administrator yang dapat mengatur jadwal penarikan.', 'warning');
+    return;
+  }
+  const cfg = stateMemori.pengaturan || {};
+  const aktif = cfg.sinkron_bmkg_otomatis !== false;
+  const jam1 = cfg.jam_sinkron_1 || '05:30';
+  const jam2 = cfg.jam_sinkron_2 || '';
+
+  const isiHtml = `
+    <p class="dnc-hint" style="margin:0 0 14px; font-size:0.82rem;">
+      Atur waktu penarikan prakiraan cuaca otomatis dari BMKG (zona waktu WIB). Jadwal ini dijalankan otomatis oleh server Supabase (Edge Function + Cron) sekaligus dipantau saat panel pengelola terbuka.
+    </p>
+    <form id="dnc-form-jadwal-sync" novalidate>
+      <div class="dnc-form-group">
+        <label class="dnc-check-row">
+          <input type="checkbox" id="dnc-mod-cron-aktif" ${aktif ? 'checked' : ''}>
+          <span>Aktifkan Tarik Data BMKG Otomatis</span>
+        </label>
+      </div>
+      <div class="dnc-grid-2" style="gap:12px;">
+        <div class="dnc-form-group">
+          <label for="dnc-mod-jam-1" class="dnc-label">Waktu Tarik 1 (WIB) *</label>
+          <input type="time" id="dnc-mod-jam-1" class="dnc-input" value="${esc(jam1)}" required>
+        </div>
+        <div class="dnc-form-group">
+          <label for="dnc-mod-jam-2" class="dnc-label">Waktu Tarik 2 (WIB, Opsional)</label>
+          <input type="time" id="dnc-mod-jam-2" class="dnc-input" value="${esc(jam2)}">
+          <p class="dnc-hint">Kosongkan bila hanya ingin menarik 1 kali sehari.</p>
+        </div>
+      </div>
+    </form>
+  `;
+  const aksiHtml = `
+    <button type="button" id="dnc-mod-jadwal-batal" class="dnc-btn dnc-btn-secondary dnc-btn-sm">Batal</button>
+    <button type="button" id="dnc-mod-jadwal-simpan" class="dnc-btn dnc-btn-primary dnc-btn-sm">${svgMarkup('icon-check')} Simpan Jadwal</button>
+  `;
+  bukaModal({ judul: 'Pengaturan Waktu Tarik Otomatis BMKG', isiHtml, aksiHtml });
+
+  $('dnc-mod-jadwal-batal').addEventListener('click', tutupModal);
+  $('dnc-mod-jadwal-simpan').addEventListener('click', async () => {
+    const j1 = $('dnc-mod-jam-1').value.trim();
+    const j2 = $('dnc-mod-jam-2').value.trim();
+    const isAktif = $('dnc-mod-cron-aktif').checked;
+    if (!j1) {
+      tampilkanToast('Waktu Tarik 1 (WIB) wajib diisi.', 'warning');
+      return;
+    }
+    await denganLoading($('dnc-mod-jadwal-simpan'), 'Menyimpan...', async () => {
+      await simpanPengaturanAplikasi({
+        sinkron_bmkg_otomatis: isAktif,
+        jam_sinkron_1: j1,
+        jam_sinkron_2: j2 || null
+      });
+      tutupModal();
+      renderStatusAutoSyncUI();
+      isiFormPengaturan();
+      if (stateMemori.menuAktif === 'DNC-M3') await muatDashboardBmkg(true);
+      tampilkanToast(`Jadwal tarik otomatis disimpan (${j1}${j2 ? ' & ' + j2 : ''} WIB).`, 'success');
+    });
+  });
+}
+
+let _autoSyncWatcher = null;
+let _autoSyncRunning = false;
+let _lastAutoSlotKey = '';
+
+function initAutoSyncTimer() {
+  if (_autoSyncWatcher) clearInterval(_autoSyncWatcher);
+  _autoSyncWatcher = setInterval(async () => {
+    if (_autoSyncRunning || !stateMemori.user) return;
+    const cfg = stateMemori.pengaturan;
+    if (!cfg || cfg.sinkron_bmkg_otomatis === false) return;
+    const nowHHMM = jamWibSekarangHHMM();
+    const daftarJam = [cfg.jam_sinkron_1 || '05:30', cfg.jam_sinkron_2 || ''].filter(Boolean);
+    if (!daftarJam.includes(nowHHMM)) return;
+    const slotKey = `${todayWibISO()} ${nowHHMM}`;
+    if (_lastAutoSlotKey === slotKey) return;
+    _lastAutoSlotKey = slotKey;
+    _autoSyncRunning = true;
+    try {
+      tampilkanToast(`Menjalankan tarik otomatis BMKG jadwal ${nowHHMM} WIB...`, 'info');
+      await eksekusiSinkronisasiBmkg(null, 'CRON_OTOMATIS');
+      stateMemori.sudahDimuat.publik = false;
+      stateMemori.sudahDimuat.dashboard = false;
+      stateMemori.sudahDimuat.cuacaAdmin = false;
+      if (stateMemori.menuAktif === 'DNC-M3') await muatDashboardBmkg(true);
+      else if (stateMemori.menuAktif === 'DNC-M5') await muatFormCuacaAdmin(true);
+      else await muatBerandaPublik(true);
+      tampilkanToast(`Tarik otomatis BMKG jadwal ${nowHHMM} WIB selesai.`, 'success');
+    } catch (e) {
+      tampilkanToast(`Tarik otomatis ${nowHHMM} WIB gagal: ${e.message}`, 'error');
+    } finally {
+      _autoSyncRunning = false;
+    }
+  }, 30000);
+}
+
 async function jalankanTarikBmkg(btn) {
   await denganLoading(btn, 'Menarik BMKG...', async () => {
     const res = await eksekusiSinkronisasiBmkg((statusTeks) => {
       if (btn) btn.textContent = statusTeks;
-    });
+    }, 'MANUAL_ADMIN');
     stateMemori.sudahDimuat.publik = false;
     stateMemori.sudahDimuat.dashboard = false;
     stateMemori.sudahDimuat.cuacaAdmin = false;
+    const labelMode = res && res.mode === 'edge_function' ? 'via Server Edge Function' : 'via Browser';
     if (res && res.gagal_kalurahan > 0) {
-      tampilkanToast(`Sinkronisasi BMKG selesai sebagian: ${res.jumlah_kalurahan}/${res.total_kalurahan} kalurahan berhasil (${res.gagal_kalurahan} gagal).`, 'warning');
+      tampilkanToast(`Sinkronisasi BMKG (${labelMode}) selesai sebagian: ${res.jumlah_kalurahan}/${res.total_kalurahan} kalurahan berhasil (${res.gagal_kalurahan} gagal).`, 'warning');
     } else {
-      tampilkanToast(`Sinkronisasi BMKG selesai: ${res.jumlah_kalurahan} kalurahan, ${res.jumlah_destinasi_diperbarui} baris prakiraan diperbarui.`, 'success');
+      tampilkanToast(`Sinkronisasi BMKG (${labelMode}) selesai: ${res.jumlah_kalurahan} kalurahan, ${res.jumlah_destinasi_diperbarui} baris prakiraan diperbarui.`, 'success');
     }
     if (stateMemori.menuAktif === 'DNC-M3') await muatDashboardBmkg(true);
     if (stateMemori.menuAktif === 'DNC-M5') await muatFormCuacaAdmin(true);
@@ -2526,11 +2703,13 @@ function isiFormPengaturan() {
   if (!cfg) return;
   $('dnc-set-judul').value = cfg.judul_utama || '';
   $('dnc-set-subjudul').value = cfg.sub_judul || '';
-  $('dnc-set-mode-tgl').value = cfg.mode_tanggal_publik || 'otomatis_hari_ini';
-  $('dnc-set-tgl-aktif').value = cfg.tanggal_publik_aktif ? String(cfg.tanggal_publik_aktif).slice(0, 10) : todayWibISO();
+  $('dnc-set-mode-tgl').value = cfg.mode_tanggal_publik || 'otomatis_besok';
+  $('dnc-set-tgl-aktif').value = cfg.tanggal_publik_aktif ? String(cfg.tanggal_publik_aktif).slice(0, 10) : tambahHariISO(todayWibISO(), 1);
   $('dnc-set-periode-mulai').value = cfg.periode_mulai ? String(cfg.periode_mulai).slice(0, 10) : '';
   $('dnc-set-periode-selesai').value = cfg.periode_selesai ? String(cfg.periode_selesai).slice(0, 10) : '';
   $('dnc-set-cron-aktif').checked = cfg.sinkron_bmkg_otomatis !== false;
+  if ($('dnc-set-jam-1')) $('dnc-set-jam-1').value = cfg.jam_sinkron_1 || '05:30';
+  if ($('dnc-set-jam-2')) $('dnc-set-jam-2').value = cfg.jam_sinkron_2 || '';
   $('dnc-set-tgl-wrap').classList.toggle('dnc-disembunyikan', $('dnc-set-mode-tgl').value !== 'kunci_manual');
 }
 
@@ -2543,7 +2722,9 @@ async function prosesSimpanPengaturan(e) {
     tanggal_publik_aktif: $('dnc-set-tgl-aktif').value || null,
     periode_mulai: $('dnc-set-periode-mulai').value || null,
     periode_selesai: $('dnc-set-periode-selesai').value || null,
-    sinkron_bmkg_otomatis: $('dnc-set-cron-aktif').checked
+    sinkron_bmkg_otomatis: $('dnc-set-cron-aktif').checked,
+    jam_sinkron_1: $('dnc-set-jam-1') ? ($('dnc-set-jam-1').value.trim() || '05:30') : '05:30',
+    jam_sinkron_2: $('dnc-set-jam-2') ? ($('dnc-set-jam-2').value.trim() || null) : null
   };
   if (!payload.judul_utama || !payload.sub_judul) {
     tampilkanToast('Judul utama dan sub judul wajib diisi.', 'warning');
@@ -2552,6 +2733,7 @@ async function prosesSimpanPengaturan(e) {
   await denganLoading($('dnc-btn-simpan-pengaturan'), 'Menyimpan...', async () => {
     await simpanPengaturanAplikasi(payload);
     terapkanHeaderAplikasi();
+    renderStatusAutoSyncUI();
     stateMemori.sudahDimuat.publik = false;
     stateMemori.sudahDimuat.dashboard = false;
     tampilkanToast('Pengaturan aplikasi berhasil diperbarui.', 'success');
@@ -2844,6 +3026,8 @@ function pasangEventListeners() {
   window.addEventListener('resize', updateScaleSlideshow);
 
   // DNC-M3 Dashboard & Sync BMKG
+  $('dnc-btn-toggle-auto-sync').addEventListener('click', (ev) => toggleAutoSync(ev.currentTarget));
+  $('dnc-btn-atur-jadwal-sync').addEventListener('click', bukaModalAturJadwalSync);
   $('dnc-btn-sync-bmkg').addEventListener('click', (ev) => jalankanTarikBmkg(ev.currentTarget));
 
   // DNC-M4 Overlay Kalurahan & Master Destinasi
@@ -2879,6 +3063,8 @@ async function bootAplikasi() {
   await cekSesiAwal();
   terapkanStatusSesiUI();
   await pindahMenu('DNC-M1');
+  renderStatusAutoSyncUI();
+  initAutoSyncTimer();
 }
 
 document.addEventListener('DOMContentLoaded', bootAplikasi);
