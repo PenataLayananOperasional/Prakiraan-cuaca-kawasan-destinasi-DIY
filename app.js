@@ -117,6 +117,14 @@ function formatTanggalLengkap(isoDate) {
   return `${parseInt(parts[2], 10)} ${bulan[parseInt(parts[1], 10) - 1] || parts[1]} ${parts[0]}`;
 }
 
+function formatTanggalPendek(isoDate) {
+  if (!isoDate) return '-';
+  const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const parts = String(isoDate).slice(0, 10).split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parseInt(parts[2], 10)} ${bulan[parseInt(parts[1], 10) - 1] || parts[1]}`;
+}
+
 function formatWaktuWib(isoTimestamp) {
   if (!isoTimestamp) return '-';
   const dt = new Date(isoTimestamp);
@@ -273,6 +281,8 @@ const stateMemori = {
   kalurahan: [],
   destinasi: [],
   cuacaPublik: [],
+  cacheCuacaPublik: {},
+  offsetHariPublik: 0,
   cuacaAdmin: [],
   logBmkg: [],
   pengguna: [],
@@ -363,6 +373,36 @@ function dapatkanTanggalPublikAktif() {
     return todayWibISO();
   }
   return tambahHariISO(todayWibISO(), 1);
+}
+
+function dapatkanOpsiTanggalPublik() {
+  const cfg = stateMemori.pengaturan || {};
+  const tglDasar = dapatkanTanggalPublikAktif();
+  const tglBerikut = tambahHariISO(tglDasar, 1);
+  const mode = cfg.mode_tanggal_publik || 'otomatis_besok';
+
+  if (mode === 'otomatis_hari_ini') {
+    return [
+      { offset: 0, tanggal: tglDasar, label: 'Hari Ini', sub: formatTanggalPendek(tglDasar) },
+      { offset: 1, tanggal: tglBerikut, label: 'Besok', sub: formatTanggalPendek(tglBerikut) }
+    ];
+  }
+  if (mode === 'kunci_manual') {
+    return [
+      { offset: 0, tanggal: tglDasar, label: formatTanggalPendek(tglDasar), sub: 'Hari 1' },
+      { offset: 1, tanggal: tglBerikut, label: formatTanggalPendek(tglBerikut), sub: 'Hari 2' }
+    ];
+  }
+  return [
+    { offset: 0, tanggal: tglDasar, label: 'Besok', sub: formatTanggalPendek(tglDasar) },
+    { offset: 1, tanggal: tglBerikut, label: 'Lusa', sub: formatTanggalPendek(tglBerikut) }
+  ];
+}
+
+function dapatkanTanggalPublikTerpilih() {
+  const opsi = dapatkanOpsiTanggalPublik();
+  const idx = stateMemori.offsetHariPublik === 1 ? 1 : 0;
+  return opsi[idx].tanggal;
 }
 
 function gabungDestinasiKalurahan(destList, kalList) {
@@ -1356,12 +1396,32 @@ function initJamPublik() {
   _clockTimer = setInterval(update, 1000);
 }
 
+function renderPemilihTanggalPublik() {
+  const opsi = dapatkanOpsiTanggalPublik();
+  const aktifOffset = stateMemori.offsetHariPublik === 1 ? 1 : 0;
+  const pasangan = [
+    { btn: $('dnc-btn-tgl-h1'), sub: $('dnc-sub-tgl-h1'), data: opsi[0] },
+    { btn: $('dnc-btn-tgl-h2'), sub: $('dnc-sub-tgl-h2'), data: opsi[1] }
+  ];
+  pasangan.forEach(({ btn, sub, data }) => {
+    if (!btn || !data) return;
+    const isAktif = aktifOffset === data.offset;
+    const lblEl = btn.querySelector('.dnc-date-pill-label');
+    if (lblEl) lblEl.textContent = data.label;
+    if (sub) sub.textContent = data.sub;
+    btn.classList.toggle('aktif', isAktif);
+    btn.setAttribute('aria-pressed', isAktif ? 'true' : 'false');
+    btn.setAttribute('title', `Prakiraan cuaca ${formatTanggalLengkap(data.tanggal)}`);
+  });
+}
+
 function terapkanHeaderAplikasi() {
   const cfg = stateMemori.pengaturan;
   if (!cfg) return;
   $('dnc-main-title').textContent = cfg.judul_utama || 'Prakiraan Cuaca Di Kawasan Destinasi DIY';
   $('dnc-sub-title').textContent = cfg.sub_judul || 'Dinas Pariwisata DIY';
-  $('dnc-public-target-date').textContent = formatTanggalLengkap(dapatkanTanggalPublikAktif());
+  $('dnc-public-target-date').textContent = formatTanggalLengkap(dapatkanTanggalPublikTerpilih());
+  renderPemilihTanggalPublik();
 }
 
 function tampilkanSkeletonPublik() {
@@ -1460,23 +1520,67 @@ function renderGridPublik() {
   grid.innerHTML = tersaring.map(buatHtmlKartuPublik).join('');
 }
 
-async function muatBerandaPublik(paksa = false) {
-  if (!paksa && stateMemori.sudahDimuat.publik) {
-    terapkanHeaderAplikasi();
+let _reqPublikSeq = 0;
+
+async function pilihOffsetTanggalPublik(offset) {
+  const targetOffset = offset === 1 ? 1 : 0;
+  if (stateMemori.offsetHariPublik === targetOffset && stateMemori.sudahDimuat.publik) {
+    return;
+  }
+  stateMemori.offsetHariPublik = targetOffset;
+  terapkanHeaderAplikasi();
+  const tgl = dapatkanTanggalPublikTerpilih();
+
+  if (stateMemori.sudahDimuat.publik && Array.isArray(stateMemori.cacheCuacaPublik[tgl])) {
+    stateMemori.cuacaPublik = stateMemori.cacheCuacaPublik[tgl];
     renderGridPublik();
     return;
   }
+
+  const seq = ++_reqPublikSeq;
+  tampilkanSkeletonPublik();
+  try {
+    const hasil = await muatPrakiraanByTanggal(tgl, true);
+    if (seq !== _reqPublikSeq) return;
+    stateMemori.cacheCuacaPublik[tgl] = hasil;
+    stateMemori.cuacaPublik = hasil;
+    stateMemori.sudahDimuat.publik = true;
+    renderGridPublik();
+  } catch (e) {
+    if (seq !== _reqPublikSeq) return;
+    $('dnc-data-grid').innerHTML = '';
+    $('dnc-empty-public').classList.remove('dnc-disembunyikan');
+    tampilkanToast(e.message || 'Gagal memuat prakiraan cuaca tanggal terpilih.', 'error');
+  }
+}
+
+async function muatBerandaPublik(paksa = false) {
+  if (paksa || !stateMemori.sudahDimuat.publik) {
+    stateMemori.cacheCuacaPublik = {};
+  }
+  const tglCek = dapatkanTanggalPublikTerpilih();
+  if (!paksa && stateMemori.sudahDimuat.publik && Array.isArray(stateMemori.cacheCuacaPublik[tglCek])) {
+    terapkanHeaderAplikasi();
+    stateMemori.cuacaPublik = stateMemori.cacheCuacaPublik[tglCek];
+    renderGridPublik();
+    return;
+  }
+  const seq = ++_reqPublikSeq;
   tampilkanSkeletonPublik();
   try {
     if (!stateMemori.sudahDimuat.pengaturan || paksa) {
       await muatPengaturanAplikasi();
     }
     terapkanHeaderAplikasi();
-    const tgl = dapatkanTanggalPublikAktif();
-    stateMemori.cuacaPublik = await muatPrakiraanByTanggal(tgl, true);
+    const tgl = dapatkanTanggalPublikTerpilih();
+    const hasil = await muatPrakiraanByTanggal(tgl, true);
+    if (seq !== _reqPublikSeq) return;
+    stateMemori.cacheCuacaPublik[tgl] = hasil;
+    stateMemori.cuacaPublik = hasil;
     stateMemori.sudahDimuat.publik = true;
     renderGridPublik();
   } catch (e) {
+    if (seq !== _reqPublikSeq) return;
     $('dnc-data-grid').innerHTML = '';
     $('dnc-empty-public').classList.remove('dnc-disembunyikan');
     tampilkanToast(e.message || 'Gagal memuat prakiraan cuaca publik.', 'error');
@@ -3015,9 +3119,11 @@ function pasangEventListeners() {
   $('dnc-konfirmasi-batal').addEventListener('click', () => selesaikanKonfirmasi(false));
   $('dnc-konfirmasi-ya').addEventListener('click', () => selesaikanKonfirmasi(true));
 
-  // DNC-M1 Filter & Pencarian
+  // DNC-M1 Filter, Pencarian & Pemilih Tanggal H+1 / H+2
   $('dnc-search-destinasi').addEventListener('input', renderGridPublik);
   $('dnc-filter-kabupaten').addEventListener('change', renderGridPublik);
+  if ($('dnc-btn-tgl-h1')) $('dnc-btn-tgl-h1').addEventListener('click', () => pilihOffsetTanggalPublik(0));
+  if ($('dnc-btn-tgl-h2')) $('dnc-btn-tgl-h2').addEventListener('click', () => pilihOffsetTanggalPublik(1));
 
   // DNC-M2 Studio Video
   $('dnc-btn-open-studio').addEventListener('click', bukaModalStudioVideo);

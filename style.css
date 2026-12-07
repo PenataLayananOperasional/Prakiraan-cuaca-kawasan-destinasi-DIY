@@ -430,12 +430,59 @@ html.dark .dnc-preview-banner strong {
 
 .dnc-target-date-wrap {
   text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
 }
 
 .dnc-target-date-value {
   font-size: 1.2rem;
   font-weight: 800;
   color: var(--dnc-primary);
+}
+
+.dnc-public-date-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--dnc-surface-alt);
+  border: 1px solid var(--dnc-border);
+  border-radius: var(--dnc-radius-full);
+  padding: 4px;
+}
+
+.dnc-date-pill {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--dnc-text-muted);
+  border-radius: var(--dnc-radius-full);
+  padding: 6px 14px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.dnc-date-pill:hover {
+  color: var(--dnc-primary);
+  background: var(--dnc-primary-soft);
+}
+
+.dnc-date-pill.aktif {
+  background: var(--dnc-primary);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.32);
+}
+
+.dnc-date-pill-sub {
+  font-size: 0.68rem;
+  font-weight: 600;
+  opacity: 0.88;
 }
 
 /* Filter Publik (DNC-F3) */
@@ -1759,8 +1806,22 @@ html.dark .dnc-badge-amber { color: #fde047; }
   .dnc-target-date-wrap {
     width: 100%;
     text-align: left;
+    align-items: flex-start;
     border-top: 1px solid var(--dnc-border);
     padding-top: 12px;
+  }
+
+  .dnc-public-date-switcher {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .dnc-date-pill {
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 0.8rem;
   }
 
   .dnc-weather-grid {
