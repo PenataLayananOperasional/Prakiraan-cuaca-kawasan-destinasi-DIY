@@ -1613,11 +1613,456 @@ const ssState = {
   idx: 0,
   wilayah: 'Semua',
   tema: 'dark',
+  durasiSlide: 5,
   audioMode: 'off',
   customAudioFile: null,
   customAudioBlobUrl: null,
   previewAudioEl: null
 };
+
+const _slidePathCache = new Map();
+
+function dapatkanPaletSlide(tema) {
+  const isDark = tema === 'dark';
+  if (isDark) {
+    return {
+      isDark: true,
+      bgTop: '#0b1224',
+      bgBottom: '#13203d',
+      frameBorder: '#334155',
+      titleCol: '#60a5fa',
+      subCol: '#f8fafc',
+      sideTxt: '#94a3b8',
+      pillBg: '#1e3a8a',
+      pillBorder: '#60a5fa',
+      pillTxt: '#eff6ff',
+      cardBg: '#1e293b',
+      cardBorder: '#334155',
+      cardShadow: 'rgba(2, 6, 23, 0.48)',
+      cardTitle: '#ffffff',
+      locCol: '#60a5fa',
+      kecCol: '#94a3b8',
+      dotCol: '#64748b',
+      innerBg: '#0f172a',
+      innerBorder: '#334155',
+      dividerCol: '#334155',
+      timeBg: '#1e293b',
+      timeBorder: '#475569',
+      timeTxt: '#cbd5e1',
+      waveBg: '#172554',
+      waveBorder: '#1d4ed8',
+      waveTxt: '#93c5fd',
+      footerLine: '#334155',
+      progTrack: '#1e293b',
+      progFill: '#3b82f6'
+    };
+  }
+  return {
+    isDark: false,
+    bgTop: '#f1f5f9',
+    bgBottom: '#e2e8f0',
+    frameBorder: '#cbd5e1',
+    titleCol: '#1d4ed8',
+    subCol: '#0f172a',
+    sideTxt: '#475569',
+    pillBg: '#dbeafe',
+    pillBorder: '#2563eb',
+    pillTxt: '#1e3a8a',
+    cardBg: '#ffffff',
+    cardBorder: '#cbd5e1',
+    cardShadow: 'rgba(15, 23, 42, 0.12)',
+    cardTitle: '#0f172a',
+    locCol: '#1d4ed8',
+    kecCol: '#475569',
+    dotCol: '#94a3b8',
+    innerBg: '#f8fafc',
+    innerBorder: '#cbd5e1',
+    dividerCol: '#cbd5e1',
+    timeBg: '#e2e8f0',
+    timeBorder: '#cbd5e1',
+    timeTxt: '#1e293b',
+    waveBg: '#eff6ff',
+    waveBorder: '#93c5fd',
+    waveTxt: '#1d4ed8',
+    footerLine: '#cbd5e1',
+    progTrack: '#cbd5e1',
+    progFill: '#2563eb'
+  };
+}
+
+function warnaCuacaSlide(cuacaObj, isDark) {
+  const c = cuacaObj ? cuacaObj.cls : '';
+  if (isDark) {
+    if (c === 'dnc-cuaca-petir') return '#f87171';
+    if (c === 'dnc-cuaca-lebat' || c === 'dnc-cuaca-hujan') return '#60a5fa';
+    if (c === 'dnc-cuaca-cerah-berawan') return '#fbbf24';
+    if (c === 'dnc-cuaca-cerah') return '#fde047';
+    if (c === 'dnc-cuaca-tebal') return '#94a3b8';
+    if (c === 'dnc-cuaca-berawan' || c === 'dnc-cuaca-kabut') return '#cbd5e1';
+    return '#94a3b8';
+  }
+  if (c === 'dnc-cuaca-petir') return '#dc2626';
+  if (c === 'dnc-cuaca-lebat' || c === 'dnc-cuaca-hujan') return '#2563eb';
+  if (c === 'dnc-cuaca-cerah-berawan') return '#d97706';
+  if (c === 'dnc-cuaca-cerah') return '#ea580c';
+  if (c === 'dnc-cuaca-tebal') return '#334155';
+  if (c === 'dnc-cuaca-berawan' || c === 'dnc-cuaca-kabut') return '#475569';
+  return '#64748b';
+}
+
+function dapatkanPathsIkon(iconKey) {
+  if (_slidePathCache.has(iconKey)) return _slidePathCache.get(iconKey);
+  const rawSvg = SLIDE_SVG_PATHS[iconKey] || SLIDE_SVG_PATHS['icon-cloud'];
+  const paths = [];
+  const regex = /d="([^"]+)"/g;
+  let m;
+  while ((m = regex.exec(rawSvg)) !== null) {
+    paths.push(new Path2D(m[1]));
+  }
+  _slidePathCache.set(iconKey, paths);
+  return paths;
+}
+
+function gambarRoundedRect(ctx, x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
+}
+
+function gambarIkonKanvas(ctx, iconKey, x, y, sizePx, colorHex) {
+  const paths = dapatkanPathsIkon(iconKey);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(sizePx / 24, sizePx / 24);
+  ctx.fillStyle = colorHex;
+  for (let i = 0; i < paths.length; i++) {
+    ctx.fill(paths[i]);
+  }
+  ctx.restore();
+}
+
+function bungkusTeksKanvas(ctx, str, maxWidth, maxLines = 2) {
+  const words = String(str || '').trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return ['-'];
+  const lines = [];
+  let curr = words[0];
+  for (let i = 1; i < words.length; i++) {
+    const test = curr + ' ' + words[i];
+    if (ctx.measureText(test).width <= maxWidth) {
+      curr = test;
+    } else {
+      lines.push(curr);
+      curr = words[i];
+      if (lines.length === maxLines - 1) {
+        const sisa = [curr].concat(words.slice(i + 1)).join(' ');
+        let clipped = sisa;
+        while (clipped.length > 3 && ctx.measureText(clipped + '…').width > maxWidth) {
+          clipped = clipped.slice(0, -1);
+        }
+        lines.push(clipped === sisa ? clipped : clipped.trimEnd() + '…');
+        return lines;
+      }
+    }
+  }
+  if (ctx.measureText(curr).width > maxWidth) {
+    let clipped = curr;
+    while (clipped.length > 3 && ctx.measureText(clipped + '…').width > maxWidth) {
+      clipped = clipped.slice(0, -1);
+    }
+    curr = clipped.trimEnd() + '…';
+  }
+  lines.push(curr);
+  return lines;
+}
+
+function gambarSlideKeKanvas(ctx, slideObj, wilayah, tema, flashAlpha = 0) {
+  const W = 1920;
+  const H = 1080;
+  const pal = dapatkanPaletSlide(tema);
+  const fontFam = 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+  bgGrad.addColorStop(0, pal.bgTop);
+  bgGrad.addColorStop(1, pal.bgBottom);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = pal.frameBorder;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, W - 2, H - 2);
+
+  // Header kiri & kanan
+  ctx.font = `800 18px ${fontFam}`;
+  ctx.fillStyle = pal.sideTxt;
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.fillText('SUMBER: HTTPS://WWW.BMKG.GO.ID/', 96, 68);
+  ctx.textAlign = 'right';
+  ctx.fillText('DINAS PARIWISATA DIY', W - 96, 68);
+
+  // Judul & Wilayah Tengah
+  ctx.textAlign = 'center';
+  ctx.font = `900 54px ${fontFam}`;
+  ctx.fillStyle = pal.titleCol;
+  ctx.fillText('INFO PRAKIRAAN CUACA', W / 2, 74);
+
+  ctx.font = `800 38px ${fontFam}`;
+  ctx.fillStyle = pal.subCol;
+  ctx.fillText(String(formatRegionTitle(wilayah)).toUpperCase(), W / 2, 144);
+
+  // Pill Tanggal (dijamin kontras & terlihat jelas di mode terang maupun gelap)
+  const teksTanggal = (formatTanggalLengkap(slideObj.tanggal) + (slideObj.bagian ? ` • ${slideObj.bagian}` : '')).toUpperCase();
+  ctx.font = `900 26px ${fontFam}`;
+  const pillTextW = ctx.measureText(teksTanggal).width;
+  const pillW = Math.min(Math.max(pillTextW + 88, 360), 1560);
+  const pillH = 60;
+  const pillX = (W - pillW) / 2;
+  const pillY = 208;
+
+  gambarRoundedRect(ctx, pillX, pillY, pillW, pillH, 30);
+  ctx.fillStyle = pal.pillBg;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = pal.pillBorder;
+  ctx.stroke();
+
+  ctx.fillStyle = pal.pillTxt;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(teksTanggal, W / 2, pillY + pillH / 2 + 1);
+
+  // Area Kartu Destinasi (1 s.d. 3 kartu)
+  const items = slideObj.data || [];
+  const count = items.length;
+  const cardW = 524;
+  const gap = 38;
+  const hasAnyWave = items.some(it => it.is_pantai && it.tinggi_gelombang && it.tinggi_gelombang !== '-');
+  const cardH = hasAnyWave ? 560 : 480;
+  const totalW = count * cardW + Math.max(0, count - 1) * gap;
+  const startX = (W - totalW) / 2;
+  const areaTop = 296;
+  const areaBottom = 972;
+  const cardY = areaTop + Math.round((areaBottom - areaTop - cardH) / 2);
+
+  items.forEach((item, idx) => {
+    const cx = startX + idx * (cardW + gap);
+    const cy = cardY;
+    const bahaya = [item.cuaca_08, item.cuaca_12, item.cuaca_16].some(v => teks(v).includes('petir'));
+
+    // Kartu utama dengan bayangan lembut
+    ctx.save();
+    ctx.shadowColor = pal.cardShadow;
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 12;
+    gambarRoundedRect(ctx, cx, cy, cardW, cardH, 24);
+    ctx.fillStyle = pal.cardBg;
+    ctx.fill();
+    ctx.restore();
+
+    gambarRoundedRect(ctx, cx, cy, cardW, cardH, 24);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = pal.cardBorder;
+    ctx.stroke();
+
+    // Badge WASPADA jika ada petir
+    if (bahaya) {
+      const bw = 166;
+      const bh = 40;
+      const bx = cx - 12;
+      const by = cy - 18;
+      gambarRoundedRect(ctx, bx, by, bw, bh, 20);
+      ctx.fillStyle = '#ef4444';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = pal.cardBg;
+      ctx.stroke();
+      gambarIkonKanvas(ctx, 'icon-warn', bx + 18, by + 10, 20, '#ffffff');
+      ctx.font = `800 16px ${fontFam}`;
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('WASPADA', bx + 46, by + bh / 2 + 1);
+    }
+
+    // Judul Destinasi (maks 2 baris rapi)
+    const padX = 36;
+    const innerW = cardW - padX * 2;
+    ctx.font = `900 28px ${fontFam}`;
+    ctx.fillStyle = pal.cardTitle;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const titleLines = bungkusTeksKanvas(ctx, item.nama_destinasi, innerW, 2);
+    titleLines.forEach((line, lIdx) => {
+      ctx.fillText(line, cx + padX, cy + 38 + lIdx * 34);
+    });
+
+    // Lokasi (Kabupaten • Kecamatan)
+    const locY = cy + (titleLines.length > 1 ? 114 : 84);
+    gambarIkonKanvas(ctx, 'icon-pin', cx + padX, locY + 1, 18, pal.locCol);
+    ctx.font = `700 17px ${fontFam}`;
+    ctx.textBaseline = 'top';
+    const kabTxt = String(item.nama_kabupaten || '');
+    const kecTxt = String(item.nama_kecamatan || '');
+    ctx.fillStyle = pal.locCol;
+    ctx.fillText(kabTxt, cx + padX + 24, locY);
+    const kabW = ctx.measureText(kabTxt).width;
+    ctx.fillStyle = pal.dotCol;
+    ctx.fillText(' • ', cx + padX + 24 + kabW, locY);
+    const dotW = ctx.measureText(' • ').width;
+    const kecX = cx + padX + 24 + kabW + dotW;
+    const kecMaxW = Math.max(40, cx + cardW - padX - kecX);
+    ctx.font = `600 17px ${fontFam}`;
+    ctx.fillStyle = pal.kecCol;
+    const kecLine = bungkusTeksKanvas(ctx, kecTxt, kecMaxW, 1)[0];
+    ctx.fillText(kecLine, kecX, locY);
+
+    // Kotak 3 Slot Waktu Cuaca
+    const boxX = cx + padX;
+    const boxY = cy + 162;
+    const boxW = innerW;
+    const boxH = 266;
+
+    if (bahaya && flashAlpha > 0.02) {
+      ctx.save();
+      ctx.shadowColor = `rgba(239, 68, 68, ${(0.62 * flashAlpha).toFixed(3)})`;
+      ctx.shadowBlur = 32;
+      gambarRoundedRect(ctx, boxX, boxY, boxW, boxH, 18);
+      ctx.fillStyle = pal.innerBg;
+      ctx.fill();
+      ctx.restore();
+    } else {
+      gambarRoundedRect(ctx, boxX, boxY, boxW, boxH, 18);
+      ctx.fillStyle = pal.innerBg;
+      ctx.fill();
+    }
+
+    gambarRoundedRect(ctx, boxX, boxY, boxW, boxH, 18);
+    ctx.lineWidth = (bahaya && flashAlpha > 0.05) ? 2.5 : 1.5;
+    ctx.strokeStyle = (bahaya && flashAlpha > 0.05)
+      ? `rgba(239, 68, 68, ${(0.35 + 0.65 * flashAlpha).toFixed(3)})`
+      : pal.innerBorder;
+    ctx.stroke();
+
+    const slots = [
+      { jam: '08:00 WIB', meta: petakanCuaca(item.cuaca_08) },
+      { jam: '12:00 WIB', meta: petakanCuaca(item.cuaca_12) },
+      { jam: '16:00 WIB', meta: petakanCuaca(item.cuaca_16) }
+    ];
+    const colW = boxW / 3;
+
+    slots.forEach((sl, sIdx) => {
+      const sx = boxX + sIdx * colW;
+      const centerColX = sx + colW / 2;
+
+      if (sIdx > 0) {
+        ctx.beginPath();
+        ctx.moveTo(sx, boxY + 22);
+        ctx.lineTo(sx, boxY + boxH - 22);
+        ctx.strokeStyle = pal.dividerCol;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // Badge Jam
+      const tbW = 104;
+      const tbH = 30;
+      const tbX = centerColX - tbW / 2;
+      const tbY = boxY + 22;
+      gambarRoundedRect(ctx, tbX, tbY, tbW, tbH, 8);
+      ctx.fillStyle = pal.timeBg;
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = pal.timeBorder;
+      ctx.stroke();
+
+      ctx.font = `700 13px ${fontFam}`;
+      ctx.fillStyle = pal.timeTxt;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sl.jam, centerColX, tbY + tbH / 2 + 0.5);
+
+      // Ikon Vektor Cuaca Tajam
+      const cColor = warnaCuacaSlide(sl.meta, pal.isDark);
+      gambarIkonKanvas(ctx, sl.meta.icon, centerColX - 28, boxY + 76, 56, cColor);
+
+      // Teks Kondisi Cuaca (maks 2 baris, anti-tabrakan)
+      ctx.font = `800 16px ${fontFam}`;
+      ctx.fillStyle = cColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const wLines = bungkusTeksKanvas(ctx, sl.meta.text, colW - 18, 2);
+      const startTextY = wLines.length > 1 ? boxY + 158 : boxY + 170;
+      wLines.forEach((wl, wIdx) => {
+        ctx.fillText(wl, centerColX, startTextY + wIdx * 23);
+      });
+    });
+
+    // Baris Tinggi Gelombang (khusus destinasi pantai)
+    if (item.is_pantai && item.tinggi_gelombang && item.tinggi_gelombang !== '-') {
+      const waveTopY = cy + 454;
+      ctx.beginPath();
+      ctx.moveTo(boxX, waveTopY);
+      ctx.lineTo(boxX + boxW, waveTopY);
+      ctx.strokeStyle = pal.cardBorder;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      const waveMidY = waveTopY + 46;
+      ctx.font = `800 15px ${fontFam}`;
+      ctx.fillStyle = pal.locCol;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('TINGGI GELOMBANG', boxX, waveMidY);
+
+      const waveVal = String(item.tinggi_gelombang);
+      ctx.font = `800 18px ${fontFam}`;
+      const valW = ctx.measureText(waveVal).width;
+      const wbW = Math.min(valW + 64, 230);
+      const wbH = 42;
+      const wbX = boxX + boxW - wbW;
+      const wbY = waveMidY - wbH / 2;
+
+      gambarRoundedRect(ctx, wbX, wbY, wbW, wbH, 10);
+      ctx.fillStyle = pal.waveBg;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = pal.waveBorder;
+      ctx.stroke();
+
+      gambarIkonKanvas(ctx, 'icon-water', wbX + 14, wbY + 11, 20, pal.waveTxt);
+      ctx.fillStyle = pal.waveTxt;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(waveVal, wbX + 42, waveMidY + 1);
+    }
+  });
+
+  // Footer
+  ctx.beginPath();
+  ctx.moveTo(96, 984);
+  ctx.lineTo(W - 96, 984);
+  ctx.strokeStyle = pal.footerLine;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.font = `800 20px ${fontFam}`;
+  ctx.fillStyle = pal.sideTxt;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SUMBER DATA: BMKG (BMKG.GO.ID)  •  DINAS PARIWISATA DIY', W / 2, 1028);
+
+  ctx.restore();
+}
 
 function bukaModalStudioVideo() {
   const cfg = stateMemori.pengaturan || {};
@@ -1625,7 +2070,7 @@ function bukaModalStudioVideo() {
   const tglSelesai = cfg.periode_selesai || tambahHariISO(tglMulai, 2);
 
   const isiHtml = `
-    <p class="dnc-hint" style="margin:0 0 14px; font-size:0.8rem;">Atur rentang tanggal, filter wilayah, tema layar, dan audio latar untuk presentasi &amp; ekspor video Full HD (1920&times;1080).</p>
+    <p class="dnc-hint" style="margin:0 0 14px; font-size:0.8rem;">Atur rentang tanggal, filter wilayah, tema layar, durasi slide, dan audio latar untuk presentasi &amp; ekspor video Full HD 1080p.</p>
     <form id="dnc-form-studio" novalidate>
       <div class="dnc-grid-2" style="gap:12px;">
         <div class="dnc-form-group">
@@ -1652,6 +2097,15 @@ function bukaModalStudioVideo() {
             <option value="light">Mode Terang</option>
           </select>
         </div>
+      </div>
+      <div class="dnc-form-group">
+        <label for="dnc-dl-duration" class="dnc-label">Durasi per Slide (Mempengaruhi Kecepatan Render)</label>
+        <select id="dnc-dl-duration" class="dnc-select">
+          <option value="4">4 Detik / Slide (Cepat)</option>
+          <option value="5" selected>5 Detik / Slide (Direkomendasikan)</option>
+          <option value="6">6 Detik / Slide (Standar)</option>
+          <option value="8">8 Detik / Slide (Santai)</option>
+        </select>
       </div>
       <div style="background:var(--dnc-primary-soft); border:1px solid var(--dnc-primary-soft-border); border-radius:10px; padding:12px;">
         <div class="dnc-form-group" style="margin-bottom:8px;">
@@ -1692,6 +2146,8 @@ async function prosesBukaPresentasi() {
   const endStr = $('dnc-dl-end').value;
   const wilayah = $('dnc-dl-region').value;
   const tema = $('dnc-dl-theme').value;
+  const durasiEl = $('dnc-dl-duration');
+  const durasiSlide = Math.max(3, Math.min(12, parseInt(durasiEl ? durasiEl.value : '5', 10) || 5));
   const audioMode = $('dnc-dl-audio-mode').value;
   const fileInput = $('dnc-dl-audio-file');
 
@@ -1700,6 +2156,7 @@ async function prosesBukaPresentasi() {
     return;
   }
 
+  ssState.durasiSlide = durasiSlide;
   ssState.audioMode = audioMode;
   ssState.customAudioFile = (audioMode === 'custom' && fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0] : null;
   if (audioMode === 'custom' && !ssState.customAudioFile) {
@@ -1713,7 +2170,6 @@ async function prosesBukaPresentasi() {
 
   try {
     const harian = await muatDataSlideshow(daftarTanggal, wilayah);
-    // DNC-F5: Pecah otomatis maksimal 3 destinasi per slide agar tidak terpotong di kanvas 1920x1080
     const slides = [];
     harian.forEach(hari => {
       const items = hari.data || [];
@@ -1742,57 +2198,47 @@ async function prosesBukaPresentasi() {
 }
 
 function buatHtmlKartuSlide(item, tema, marginStyle, flashState) {
+  const pal = dapatkanPaletSlide(tema);
   const bahaya = [item.cuaca_08, item.cuaca_12, item.cuaca_16].some(v => teks(v).includes('petir'));
   const m08 = petakanCuaca(item.cuaca_08);
   const m12 = petakanCuaca(item.cuaca_12);
   const m16 = petakanCuaca(item.cuaca_16);
-  const isDark = tema === 'dark';
-
-  const bgCard = isDark ? '#1e293b' : '#ffffff';
-  const borderCol = isDark ? '#334155' : '#e2e8f0';
-  const titleCol = isDark ? '#ffffff' : '#1e293b';
-  const innerBg = isDark ? 'rgba(15, 23, 42, 0.55)' : '#f8fafc';
-  const badgeBg = isDark ? '#0f172a' : '#ffffff';
-  const badgeTxt = isDark ? '#94a3b8' : '#64748b';
-  const locCol = isDark ? '#60a5fa' : '#2563eb';
+  const c08 = warnaCuacaSlide(m08, pal.isDark);
+  const c12 = warnaCuacaSlide(m12, pal.isDark);
+  const c16 = warnaCuacaSlide(m16, pal.isDark);
 
   const waveHtml = (item.is_pantai && item.tinggi_gelombang && item.tinggi_gelombang !== '-')
-    ? `<div style="margin-top:28px;padding-top:22px;border-top:1px solid ${borderCol};display:flex;justify-content:space-between;align-items:center;">
-         <span style="font-size:14px;font-weight:800;color:${locCol};text-transform:uppercase;">Tinggi Gelombang</span>
-         <div style="display:flex;align-items:center;gap:8px;font-weight:700;background:${isDark ? 'rgba(30,58,138,0.5)' : '#eff6ff'};color:${isDark ? '#93c5fd' : '#1d4ed8'};padding:8px 16px;font-size:18px;border-radius:8px;border:1px solid ${isDark ? '#1e40af' : '#bfdbfe'};">${inlineSvgSlide('icon-water', 20, isDark ? '#93c5fd' : '#1d4ed8')} ${esc(item.tinggi_gelombang)}</div>
+    ? `<div style="margin-top:24px;padding-top:20px;border-top:1px solid ${pal.cardBorder};display:flex;justify-content:space-between;align-items:center;">
+         <span style="font-size:15px;font-weight:800;color:${pal.locCol};text-transform:uppercase;">Tinggi Gelombang</span>
+         <div style="display:flex;align-items:center;gap:8px;font-weight:800;background:${pal.waveBg};color:${pal.waveTxt};padding:8px 16px;font-size:18px;border-radius:10px;border:1.5px solid ${pal.waveBorder};">${inlineSvgSlide('icon-water', 20, pal.waveTxt)} ${esc(item.tinggi_gelombang)}</div>
        </div>`
     : '';
 
-  const innerGlow = (bahaya && flashState)
-    ? `<div style="position:absolute;inset:0;border-radius:16px;box-shadow:0 0 80px 30px rgba(239,68,68,0.8);z-index:0;"></div>`
-    : '';
-  const innerBorder = (bahaya && flashState) ? '#ef4444' : borderCol;
+  const innerBorder = (bahaya && flashState) ? '#ef4444' : pal.innerBorder;
+  const innerShadow = (bahaya && flashState) ? 'box-shadow:0 0 28px rgba(239,68,68,0.55);' : '';
 
   return `
-    <div style="background:${bgCard};border-radius:24px;padding:38px;width:490px;min-width:490px;box-sizing:border-box;display:flex;flex-direction:column;position:relative;border:1px solid ${borderCol};box-shadow:0 12px 24px rgba(0,0,0,0.16);flex-shrink:0;${marginStyle}">
-      ${bahaya ? `<div style="position:absolute;top:-16px;left:-16px;background:#ef4444;color:#ffffff;font-size:16px;padding:8px 22px;font-weight:800;border-radius:9999px;border:2px solid ${bgCard};z-index:20;display:inline-flex;align-items:center;gap:8px;">${inlineSvgSlide('icon-warn', 18, '#ffffff')} WASPADA</div>` : ''}
-      <div style="margin-bottom:28px;">
-        <h2 style="font-size:30px;font-weight:900;color:${titleCol};line-height:1.2;margin:0 0 10px 0;">${esc(item.nama_destinasi)}</h2>
-        <p style="font-size:18px;font-weight:600;color:${locCol};margin:0;display:flex;align-items:center;gap:8px;">${inlineSvgSlide('icon-pin', 18, locCol)} ${esc(item.nama_kabupaten)} <span style="color:#94a3b8;">&bull;</span> <span style="color:#64748b;">${esc(item.nama_kecamatan)}</span></p>
+    <div style="background:${pal.cardBg};border-radius:24px;padding:36px;width:524px;min-width:524px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;position:relative;border:1.5px solid ${pal.cardBorder};box-shadow:0 12px 28px ${pal.cardShadow};flex-shrink:0;${marginStyle}">
+      ${bahaya ? `<div style="position:absolute;top:-18px;left:-12px;background:#ef4444;color:#ffffff;font-size:16px;padding:8px 20px;font-weight:800;border-radius:20px;border:3px solid ${pal.cardBg};z-index:20;display:inline-flex;align-items:center;gap:8px;">${inlineSvgSlide('icon-warn', 18, '#ffffff')} WASPADA</div>` : ''}
+      <div style="margin-bottom:24px;">
+        <h2 style="font-size:28px;font-weight:900;color:${pal.cardTitle};line-height:1.22;margin:0 0 10px 0;">${esc(item.nama_destinasi)}</h2>
+        <p style="font-size:17px;font-weight:700;color:${pal.locCol};margin:0;display:flex;align-items:center;gap:8px;">${inlineSvgSlide('icon-pin', 18, pal.locCol)} <span>${esc(item.nama_kabupaten)}</span> <span style="color:${pal.dotCol};">&bull;</span> <span style="color:${pal.kecCol};font-weight:600;">${esc(item.nama_kecamatan)}</span></p>
       </div>
-      <div style="position:relative;width:100%;">
-        ${innerGlow}
-        <div style="position:relative;z-index:1;display:flex;justify-content:space-between;text-align:center;background:${innerBg};border-radius:16px;padding:20px;border:2px solid ${innerBorder};width:100%;box-sizing:border-box;">
-          <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
-            <span style="font-size:13px;padding:4px 12px;font-weight:700;margin-bottom:18px;background:${badgeBg};color:${badgeTxt};border-radius:6px;border:1px solid ${borderCol};">08:00 WIB</span>
-            <div style="margin-bottom:14px;">${inlineSvgSlide(m08.icon, 48, m08.hex)}</div>
-            <span style="font-size:15px;font-weight:700;line-height:1.25;color:${m08.hex};">${esc(m08.text)}</span>
-          </div>
-          <div style="display:flex;flex-direction:column;align-items:center;border-left:1px solid ${borderCol};border-right:1px solid ${borderCol};padding:0 12px;flex:1;">
-            <span style="font-size:13px;padding:4px 12px;font-weight:700;margin-bottom:18px;background:${badgeBg};color:${badgeTxt};border-radius:6px;border:1px solid ${borderCol};">12:00 WIB</span>
-            <div style="margin-bottom:14px;">${inlineSvgSlide(m12.icon, 48, m12.hex)}</div>
-            <span style="font-size:15px;font-weight:700;line-height:1.25;color:${m12.hex};">${esc(m12.text)}</span>
-          </div>
-          <div style="display:flex;flex-direction:column;align-items:center;flex:1;">
-            <span style="font-size:13px;padding:4px 12px;font-weight:700;margin-bottom:18px;background:${badgeBg};color:${badgeTxt};border-radius:6px;border:1px solid ${borderCol};">16:00 WIB</span>
-            <div style="margin-bottom:14px;">${inlineSvgSlide(m16.icon, 48, m16.hex)}</div>
-            <span style="font-size:15px;font-weight:700;line-height:1.25;color:${m16.hex};">${esc(m16.text)}</span>
-          </div>
+      <div style="display:flex;justify-content:space-between;text-align:center;background:${pal.innerBg};border-radius:18px;padding:22px 14px;border:1.5px solid ${innerBorder};width:100%;box-sizing:border-box;${innerShadow}">
+        <div style="display:flex;flex-direction:column;align-items:center;flex:1;padding:0 8px;">
+          <span style="font-size:13px;padding:5px 12px;font-weight:700;margin-bottom:18px;background:${pal.timeBg};color:${pal.timeTxt};border-radius:8px;border:1px solid ${pal.timeBorder};">08:00 WIB</span>
+          <div style="margin-bottom:16px;">${inlineSvgSlide(m08.icon, 54, c08)}</div>
+          <span style="font-size:16px;font-weight:800;line-height:1.28;color:${c08};">${esc(m08.text)}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;border-left:1px solid ${pal.dividerCol};border-right:1px solid ${pal.dividerCol};padding:0 10px;flex:1;">
+          <span style="font-size:13px;padding:5px 12px;font-weight:700;margin-bottom:18px;background:${pal.timeBg};color:${pal.timeTxt};border-radius:8px;border:1px solid ${pal.timeBorder};">12:00 WIB</span>
+          <div style="margin-bottom:16px;">${inlineSvgSlide(m12.icon, 54, c12)}</div>
+          <span style="font-size:16px;font-weight:800;line-height:1.28;color:${c12};">${esc(m12.text)}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:center;flex:1;padding:0 8px;">
+          <span style="font-size:13px;padding:5px 12px;font-weight:700;margin-bottom:18px;background:${pal.timeBg};color:${pal.timeTxt};border-radius:8px;border:1px solid ${pal.timeBorder};">16:00 WIB</span>
+          <div style="margin-bottom:16px;">${inlineSvgSlide(m16.icon, 54, c16)}</div>
+          <span style="font-size:16px;font-weight:800;line-height:1.28;color:${c16};">${esc(m16.text)}</span>
         </div>
       </div>
       ${waveHtml}
@@ -1800,41 +2246,33 @@ function buatHtmlKartuSlide(item, tema, marginStyle, flashState) {
 }
 
 function buatHtmlSlide(slideObj, wilayah, tema, flashState = false) {
-  const isDark = tema === 'dark';
-  const bg = isDark ? '#0f172a' : '#f8fafc';
-  const titleCol = isDark ? '#60a5fa' : '#1d4ed8';
-  const subCol = isDark ? '#ffffff' : '#1e293b';
-  const badgeBg = isDark ? 'rgba(37,99,235,0.3)' : '#ffffff';
-  const badgeBorder = isDark ? 'rgba(96,165,250,0.5)' : '#bfdbfe';
-  const badgeTxt = isDark ? '#bfdbfe' : '#1e40af';
-  const sideTxt = isDark ? '#94a3b8' : '#64748b';
-
+  const pal = dapatkanPaletSlide(tema);
   const kartuHtml = (slideObj.data || []).map((item, idx) =>
     buatHtmlKartuSlide(item, tema, idx > 0 ? 'margin-left:38px;' : '', flashState)
   ).join('');
 
   return `
-    <div style="position:relative;overflow:hidden;border-radius:24px;margin:0 auto;background:${bg};width:1920px;height:1080px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:60px 100px;border:1px solid ${isDark ? '#334155' : '#cbd5e1'};font-family:Inter,sans-serif;">
-      <div style="position:absolute;top:76px;left:100px;font-size:18px;font-weight:800;color:${sideTxt};text-transform:uppercase;letter-spacing:0.05em;">
-        Sumber: https://www.bmkg.go.id/
+    <div style="position:relative;overflow:hidden;border-radius:20px;margin:0 auto;background:linear-gradient(180deg,${pal.bgTop} 0%,${pal.bgBottom} 100%);width:1920px;height:1080px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;padding:56px 96px;border:2px solid ${pal.frameBorder};font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+      <div style="position:absolute;top:68px;left:96px;font-size:18px;font-weight:800;color:${pal.sideTxt};text-transform:uppercase;letter-spacing:0.04em;">
+        SUMBER: HTTPS://WWW.BMKG.GO.ID/
       </div>
-      <div style="position:absolute;top:76px;right:100px;font-size:18px;font-weight:800;color:${sideTxt};text-transform:uppercase;letter-spacing:0.05em;">
-        Dinas Pariwisata DIY
+      <div style="position:absolute;top:68px;right:96px;font-size:18px;font-weight:800;color:${pal.sideTxt};text-transform:uppercase;letter-spacing:0.04em;">
+        DINAS PARIWISATA DIY
       </div>
-      <div style="text-align:center;padding-top:16px;flex-shrink:0;">
-        <h2 style="font-size:54px;line-height:1;font-weight:900;color:${titleCol};letter-spacing:0.08em;text-transform:uppercase;margin:0;">INFO PRAKIRAAN CUACA</h2>
-        <h3 style="font-size:40px;font-weight:800;color:${subCol};text-transform:uppercase;margin:14px 0 0 0;">${esc(formatRegionTitle(wilayah))}</h3>
-        <div style="display:inline-flex;align-items:center;justify-content:center;gap:14px;background:${badgeBg};border:2px solid ${badgeBorder};border-radius:9999px;padding:14px 44px;margin-top:28px;">
-          <span style="font-size:28px;font-weight:900;color:${badgeTxt};text-transform:uppercase;">${esc(formatTanggalLengkap(slideObj.tanggal))}${slideObj.bagian ? ` &bull; ${esc(slideObj.bagian)}` : ''}</span>
+      <div style="text-align:center;padding-top:14px;flex-shrink:0;">
+        <h2 style="font-size:54px;line-height:1.05;font-weight:900;color:${pal.titleCol};letter-spacing:0.05em;text-transform:uppercase;margin:0;">INFO PRAKIRAAN CUACA</h2>
+        <h3 style="font-size:38px;line-height:1.15;font-weight:800;color:${pal.subCol};text-transform:uppercase;margin:12px 0 0 0;">${esc(formatRegionTitle(wilayah))}</h3>
+        <div style="margin-top:20px;">
+          <span style="display:inline-block;background:${pal.pillBg};border:2.5px solid ${pal.pillBorder};border-radius:40px;padding:13px 44px;font-size:26px;line-height:1.2;font-weight:900;color:${pal.pillTxt};text-transform:uppercase;">${esc(formatTanggalLengkap(slideObj.tanggal))}${slideObj.bagian ? ` &bull; ${esc(slideObj.bagian)}` : ''}</span>
         </div>
       </div>
-      <div style="flex:1;display:flex;align-items:center;justify-content:center;padding-top:16px;">
-        <div style="display:flex;flex-direction:row;justify-content:center;align-items:stretch;width:100%;max-width:1700px;">
+      <div style="flex:1;display:flex;align-items:center;justify-content:center;padding-top:10px;">
+        <div style="display:flex;flex-direction:row;justify-content:center;align-items:stretch;width:100%;">
           ${kartuHtml}
         </div>
       </div>
-      <div style="margin-top:24px;padding-top:24px;border-top:2px solid ${isDark ? 'rgba(51,65,85,0.6)' : '#e2e8f0'};text-align:center;color:${sideTxt};font-size:21px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;">
-        Sumber Data: BMKG (bmkg.go.id) &bull; DINAS PARIWISATA DIY
+      <div style="margin-top:16px;padding-top:22px;border-top:2px solid ${pal.footerLine};text-align:center;color:${pal.sideTxt};font-size:20px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;">
+        SUMBER DATA: BMKG (BMKG.GO.ID) &bull; DINAS PARIWISATA DIY
       </div>
     </div>`;
 }
@@ -1854,11 +2292,12 @@ function updateScaleSlideshow() {
 function renderSlideAktif() {
   const cont = $('dnc-ss-content');
   const bar = $('dnc-ss-progress-bar');
+  const durDetik = Math.max(4, ssState.durasiSlide || 5);
   cont.classList.remove('dnc-slide-enter');
   bar.style.transition = 'none';
   bar.style.width = '0%';
   void cont.offsetWidth;
-  bar.style.transition = 'width 12s linear';
+  bar.style.transition = `width ${durDetik}s linear`;
   bar.style.width = '100%';
   cont.innerHTML = buatHtmlSlide(ssState.slides[ssState.idx], ssState.wilayah, ssState.tema, false);
   updateScaleSlideshow();
@@ -1889,7 +2328,8 @@ function mulaiSlideshow(slides, wilayah, tema) {
   ssState.wilayah = wilayah;
   ssState.tema = tema;
   ssState.idx = 0;
-  $('dnc-ss-subtitle').textContent = `Wilayah: ${formatRegionTitle(wilayah)} (${tema === 'dark' ? 'Gelap' : 'Terang'}) — ${slides.length} Slide`;
+  const durDetik = Math.max(4, ssState.durasiSlide || 5);
+  $('dnc-ss-subtitle').textContent = `Wilayah: ${formatRegionTitle(wilayah)} (${tema === 'dark' ? 'Gelap' : 'Terang'}) — ${slides.length} Slide (${durDetik} dtk/slide)`;
   $('dnc-slideshow-overlay').classList.remove('dnc-disembunyikan');
   renderSlideAktif();
   mulaiAudioPreview();
@@ -1897,7 +2337,7 @@ function mulaiSlideshow(slides, wilayah, tema) {
   ssState.interval = setInterval(() => {
     ssState.idx = (ssState.idx + 1) % ssState.slides.length;
     renderSlideAktif();
-  }, 13000);
+  }, (durDetik + 0.4) * 1000);
 }
 
 function hentikanSlideshow() {
@@ -1910,52 +2350,47 @@ function hentikanSlideshow() {
 async function eksporVideoSlideshow() {
   if (ssState.interval) clearInterval(ssState.interval);
   hentiAudioPreview();
-  tampilkanLoader('Memuat mesin render 1080p...');
+  tampilkanLoader('Menyiapkan mesin render Native HD 1080p...');
 
   let renderAudioEl = null;
   let audioCtx = null;
-  const offscreen = document.createElement('div');
-  offscreen.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1920px;height:1080px;z-index:-9999;';
 
   try {
-    const h2c = await muatHtml2Canvas();
-    document.body.appendChild(offscreen);
+    if (document.fonts && document.fonts.ready) {
+      await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 500))]);
+    }
 
-    const slideImages = [];
+    const pal = dapatkanPaletSlide(ssState.tema);
+    const slideCanvases = [];
     for (let i = 0; i < ssState.slides.length; i++) {
-      tampilkanLoader(`Merender frame slide ${i + 1} dari ${ssState.slides.length}...`);
       const sObj = ssState.slides[i];
       const hasPetir = (sObj.data || []).some(it => [it.cuaca_08, it.cuaca_12, it.cuaca_16].some(v => teks(v).includes('petir')));
 
-      offscreen.innerHTML = buatHtmlSlide(sObj, ssState.wilayah, ssState.tema, false);
-      await new Promise(r => setTimeout(r, 350));
-      const canvasNormal = await h2c(offscreen.firstElementChild, {
-        backgroundColor: ssState.tema === 'dark' ? '#0f172a' : '#f8fafc',
-        scale: 1, width: 1920, height: 1080, windowWidth: 1920, windowHeight: 1080, logging: false
-      });
+      const cNorm = document.createElement('canvas');
+      cNorm.width = 1920;
+      cNorm.height = 1080;
+      gambarSlideKeKanvas(cNorm.getContext('2d'), sObj, ssState.wilayah, ssState.tema, 0);
 
-      let canvasFlash = null;
+      let cFlash = null;
       if (hasPetir) {
-        offscreen.innerHTML = buatHtmlSlide(sObj, ssState.wilayah, ssState.tema, true);
-        await new Promise(r => setTimeout(r, 250));
-        canvasFlash = await h2c(offscreen.firstElementChild, {
-          backgroundColor: ssState.tema === 'dark' ? '#0f172a' : '#f8fafc',
-          scale: 1, width: 1920, height: 1080, windowWidth: 1920, windowHeight: 1080, logging: false
-        });
+        cFlash = document.createElement('canvas');
+        cFlash.width = 1920;
+        cFlash.height = 1080;
+        gambarSlideKeKanvas(cFlash.getContext('2d'), sObj, ssState.wilayah, ssState.tema, 1);
       }
-      slideImages.push({ normal: canvasNormal, flash: canvasFlash, hasPetir });
+      slideCanvases.push({ normal: cNorm, flash: cFlash, hasPetir });
     }
-    document.body.removeChild(offscreen);
 
     const vCanvas = document.createElement('canvas');
     vCanvas.width = 1920;
     vCanvas.height = 1080;
-    const ctx = vCanvas.getContext('2d');
+    const ctx = vCanvas.getContext('2d', { alpha: false });
     const fps = 30;
     const vStream = vCanvas.captureStream ? vCanvas.captureStream(fps) : null;
     if (!vStream) throw new Error('Browser tidak mendukung perekaman kanvas.');
 
     const combinedStream = new MediaStream(vStream.getVideoTracks());
+    let hasAudio = false;
 
     if (ssState.audioMode === 'custom' && ssState.customAudioBlobUrl) {
       renderAudioEl = new Audio(ssState.customAudioBlobUrl);
@@ -1965,7 +2400,7 @@ async function eksporVideoSlideshow() {
         renderAudioEl.oncanplaythrough = res;
         renderAudioEl.onerror = res;
         renderAudioEl.load();
-        setTimeout(res, 4000);
+        setTimeout(res, 3000);
       });
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) {
@@ -1976,13 +2411,19 @@ async function eksporVideoSlideshow() {
         src.connect(dest);
         src.connect(audioCtx.destination);
         const tracks = dest.stream.getAudioTracks();
-        if (tracks.length) combinedStream.addTrack(tracks[0]);
+        if (tracks.length) {
+          combinedStream.addTrack(tracks[0]);
+          hasAudio = true;
+        }
       }
     }
 
-    let mimeType = 'video/webm;codecs=vp8,opus';
+    const kandidat = hasAudio
+      ? ['video/mp4;codecs="avc1.42E01E, mp4a.40.2"', 'video/mp4;codecs="avc1.424028, mp4a.40.2"', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+      : ['video/mp4;codecs="avc1.42E01E"', 'video/mp4;codecs="avc1.424028"', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+
+    let mimeType = '';
     let ext = 'webm';
-    const kandidat = ['video/mp4;codecs="avc1.424028, mp4a.40.2"', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
     for (const t of kandidat) {
       if (MediaRecorder.isTypeSupported(t)) {
         mimeType = t;
@@ -1991,13 +2432,24 @@ async function eksporVideoSlideshow() {
       }
     }
 
-    const recorder = new MediaRecorder(combinedStream, { mimeType, videoBitsPerSecond: 6000000, audioBitsPerSecond: 128000 });
+    const recOpts = { videoBitsPerSecond: 10000000 };
+    if (mimeType) recOpts.mimeType = mimeType;
+    if (hasAudio) recOpts.audioBitsPerSecond = 128000;
+
+    let recorder;
+    try {
+      recorder = new MediaRecorder(combinedStream, recOpts);
+    } catch (_) {
+      recorder = new MediaRecorder(combinedStream);
+      ext = (recorder.mimeType || '').includes('mp4') ? 'mp4' : 'webm';
+    }
+
     const chunks = [];
     recorder.ondataavailable = ev => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
 
     const selesaiRekam = new Promise(resolve => {
       recorder.onstop = () => {
-        const blob = new Blob(chunks, { type: mimeType });
+        const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
@@ -2012,40 +2464,44 @@ async function eksporVideoSlideshow() {
       renderAudioEl.currentTime = 0;
       renderAudioEl.play().catch(() => {});
     }
-    recorder.start();
 
-    const framesPerSlide = 10 * fps;
-    const totalFrames = framesPerSlide * slideImages.length;
-    const crossfadeFrames = fps;
-    let frame = 0;
+    // Gambar frame pertama sebelum start agar frame awal tidak hitam
+    ctx.drawImage(slideCanvases[0].normal, 0, 0, 1920, 1080);
+    recorder.start(250);
+
+    const durasiSlideMs = Math.max(3, ssState.durasiSlide || 5) * 1000;
+    const totalDurationMs = durasiSlideMs * slideCanvases.length;
+    const crossfadeMs = 550;
+    const startTime = performance.now();
+    let lastUiPct = -1;
 
     await new Promise(resolveDraw => {
-      const draw = () => {
-        if (frame >= totalFrames) {
-          recorder.stop();
+      const renderLoop = () => {
+        const elapsed = performance.now() - startTime;
+        if (elapsed >= totalDurationMs) {
+          if (recorder.state !== 'inactive') recorder.stop();
           resolveDraw();
           return;
         }
-        const sIdx = Math.floor(frame / framesPerSlide);
-        const fSlide = frame % framesPerSlide;
-        const curr = slideImages[sIdx];
-        const pulseAlpha = curr.hasPetir ? (Math.sin((fSlide / 30) * Math.PI) + 1) / 2 : 0;
 
-        ctx.fillStyle = ssState.tema === 'dark' ? '#0f172a' : '#f8fafc';
-        ctx.fillRect(0, 0, 1920, 1080);
+        const sIdx = Math.min(Math.floor(elapsed / durasiSlideMs), slideCanvases.length - 1);
+        const slideElapsed = elapsed - sIdx * durasiSlideMs;
+        const curr = slideCanvases[sIdx];
+        const pulseAlpha = curr.hasPetir ? (Math.sin((slideElapsed / 500) * Math.PI) + 1) / 2 : 0;
 
-        if (sIdx > 0 && fSlide < crossfadeFrames) {
-          ctx.globalAlpha = 1;
-          ctx.drawImage(slideImages[sIdx - 1].normal, 0, 0, 1920, 1080);
-          ctx.globalAlpha = fSlide / crossfadeFrames;
+        ctx.globalAlpha = 1;
+        if (sIdx > 0 && slideElapsed < crossfadeMs) {
+          const tFade = slideElapsed / crossfadeMs;
+          const easeFade = tFade * tFade * (3 - 2 * tFade);
+          ctx.drawImage(slideCanvases[sIdx - 1].normal, 0, 0, 1920, 1080);
+          ctx.globalAlpha = easeFade;
           ctx.drawImage(curr.normal, 0, 0, 1920, 1080);
           if (curr.hasPetir && curr.flash) {
-            ctx.globalAlpha = (fSlide / crossfadeFrames) * pulseAlpha;
+            ctx.globalAlpha = easeFade * pulseAlpha;
             ctx.drawImage(curr.flash, 0, 0, 1920, 1080);
           }
           ctx.globalAlpha = 1;
         } else {
-          ctx.globalAlpha = 1;
           ctx.drawImage(curr.normal, 0, 0, 1920, 1080);
           if (curr.hasPetir && curr.flash) {
             ctx.globalAlpha = pulseAlpha;
@@ -2054,37 +2510,45 @@ async function eksporVideoSlideshow() {
           }
         }
 
-        const prog = Math.min(fSlide / framesPerSlide, 1);
-        ctx.fillStyle = ssState.tema === 'dark' ? '#1e293b' : '#e2e8f0';
-        ctx.fillRect(0, 0, 1920, 14);
-        ctx.fillStyle = '#3b82f6';
-        ctx.fillRect(0, 0, 1920 * prog, 14);
+        // Progress bar tipis di bagian atas
+        const prog = Math.min(slideElapsed / durasiSlideMs, 1);
+        ctx.fillStyle = pal.progTrack;
+        ctx.fillRect(0, 0, 1920, 10);
+        ctx.fillStyle = pal.progFill;
+        ctx.fillRect(0, 0, 1920 * prog, 10);
 
-        frame++;
-        if (frame % 15 === 0) {
-          tampilkanLoader(`Merekam video 1080p... ${Math.round((frame / totalFrames) * 100)}%`);
+        const pct = Math.min(99, Math.round((elapsed / totalDurationMs) * 100));
+        if (pct !== lastUiPct) {
+          lastUiPct = pct;
+          const sisaDetik = Math.max(1, Math.ceil((totalDurationMs - elapsed) / 1000));
+          tampilkanLoader(`Merekam video HD 1080p... ${pct}% (sisa ±${sisaDetik} dtk)`);
         }
-        setTimeout(draw, 1000 / fps);
+
+        if (document.hidden) {
+          setTimeout(renderLoop, 33);
+        } else {
+          requestAnimationFrame(renderLoop);
+        }
       };
-      draw();
+      renderLoop();
     });
 
     await selesaiRekam;
     sembunyikanLoader();
-    tampilkanToast(`Video Presentasi 1080p (${ext.toUpperCase()}) berhasil diunduh.`, 'success');
+    tampilkanToast(`Video HD 1080p (${ext.toUpperCase()}, 10 Mbps) berhasil diunduh.`, 'success');
   } catch (e) {
-    if (offscreen.parentNode) document.body.removeChild(offscreen);
     sembunyikanLoader();
     tampilkanToast(`Gagal merender video: ${e.message}`, 'error');
   } finally {
     if (renderAudioEl) { renderAudioEl.pause(); renderAudioEl = null; }
     if (audioCtx && audioCtx.state !== 'closed') audioCtx.close().catch(() => {});
     if (!$('dnc-slideshow-overlay').classList.contains('dnc-disembunyikan')) {
+      const durDetik = Math.max(4, ssState.durasiSlide || 5);
       mulaiAudioPreview();
       ssState.interval = setInterval(() => {
         ssState.idx = (ssState.idx + 1) % ssState.slides.length;
         renderSlideAktif();
-      }, 13000);
+      }, (durDetik + 0.4) * 1000);
     }
   }
 }
