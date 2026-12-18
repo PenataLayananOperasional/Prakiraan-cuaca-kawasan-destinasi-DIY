@@ -2105,6 +2105,9 @@ function bukaModalStudioVideo() {
           <option value="5" selected>5 Detik / Slide (Direkomendasikan)</option>
           <option value="6">6 Detik / Slide (Standar)</option>
           <option value="8">8 Detik / Slide (Santai)</option>
+          <option value="10">10 Detik / Slide (Lama)</option>
+          <option value="15">15 Detik / Slide (Sangat Lama)</option>
+          <option value="20">20 Detik / Slide (Ekstra Lama)</option>
         </select>
       </div>
       <div style="background:var(--dnc-primary-soft); border:1px solid var(--dnc-primary-soft-border); border-radius:10px; padding:12px;">
@@ -2147,7 +2150,7 @@ async function prosesBukaPresentasi() {
   const wilayah = $('dnc-dl-region').value;
   const tema = $('dnc-dl-theme').value;
   const durasiEl = $('dnc-dl-duration');
-  const durasiSlide = Math.max(3, Math.min(12, parseInt(durasiEl ? durasiEl.value : '5', 10) || 5));
+  const durasiSlide = Math.max(3, Math.min(20, parseInt(durasiEl ? durasiEl.value : '5', 10) || 5));
   const audioMode = $('dnc-dl-audio-mode').value;
   const fileInput = $('dnc-dl-audio-file');
 
